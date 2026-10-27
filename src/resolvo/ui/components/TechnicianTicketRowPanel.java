@@ -1,0 +1,268 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JPanel.java to edit this template
+ */
+package resolvo.ui.components;
+
+import javax.swing.JButton;
+
+/**
+ *
+ * @author Ken
+ */
+public class TechnicianTicketRowPanel extends javax.swing.JPanel {
+
+    /**
+     * Creates new form TechnicianTicketRowPanel
+     */
+    private int ticketId;
+    private String ticketStatus;
+    private String ticketPriority;
+    
+    public TechnicianTicketRowPanel() {
+        initComponents();
+    }
+    
+    public void setTicketData(int ticketId, String title, String meta, 
+            String yourProblems, String priority, String status, String assignedTime) {
+        this.ticketId = ticketId;
+        this.ticketStatus = status;
+        this.ticketPriority = priority;
+
+        lblTicketTitle.setText(title);
+        lblTicketMeta.setText(meta);
+        lblYourProblems.setText("Your problems: " + yourProblems);
+        priorityBadge.setText(priority);
+        statusBadge.setText(displayStatus(status));
+        lblAssignedTime.setText(assignedTime);
+
+        applyPriorityStyle(priority);
+        applyStatusStyle(status);
+    }
+
+    public int getTicketId() {
+        return ticketId;
+    }
+
+    public boolean matchesFilters(
+        String statusFilter,
+        String priorityFilter
+    ) {
+        boolean matchesStatus =
+            "ALL".equals(statusFilter)
+            || statusFilter.equals(ticketStatus);
+
+        boolean matchesPriority =
+            "ALL".equals(priorityFilter)
+            || priorityFilter.equals(ticketPriority);
+
+        return matchesStatus && matchesPriority;
+    }
+
+    private String displayStatus(String status) {
+        if ("IN_PROGRESS".equals(status)) {
+            return "In progress";
+        }
+
+        if ("OPEN".equals(status)) {
+            return "Open";
+        }
+
+        return status;
+    }
+    
+    private void applyPriorityStyle(String priority) {
+        if ("URGENT".equals(priority)) {
+            priorityBadge.setBackground(
+                new java.awt.Color(255, 229, 229)
+            );
+            priorityBadge.setForeground(
+                new java.awt.Color(180, 40, 40)
+            );
+
+        } else if ("HIGH".equals(priority)) {
+            priorityBadge.setBackground(
+                new java.awt.Color(255, 235, 219)
+            );
+            priorityBadge.setForeground(
+                new java.awt.Color(164, 82, 22)
+            );
+
+        } else if ("MEDIUM".equals(priority)) {
+            priorityBadge.setBackground(
+                new java.awt.Color(248, 244, 211)
+            );
+            priorityBadge.setForeground(
+                new java.awt.Color(105, 96, 20)
+            );
+
+        } else {
+            priorityBadge.setBackground(
+                new java.awt.Color(237, 240, 244)
+            );
+            priorityBadge.setForeground(
+                new java.awt.Color(88, 102, 120)
+            );
+        }
+    }
+
+    private void applyStatusStyle(String status) {
+        if ("IN_PROGRESS".equals(status)) {
+            statusBadge.setBackground(
+                new java.awt.Color(229, 238, 255)
+            );
+            statusBadge.setForeground(
+                new java.awt.Color(49, 93, 178)
+            );
+            loadIconButton("/resolvo/assets/in_progress.png", statusBadge,10);
+            
+        } else {
+            statusBadge.setBackground(
+                new java.awt.Color(255, 241, 215)
+            );
+            statusBadge.setForeground(
+                new java.awt.Color(156, 94, 10)
+            );
+            loadIconButton("/resolvo/assets/open.png", statusBadge,10);
+        }
+    }
+    
+    public void loadIconButton(String filePath, JButton button, int size){
+        java.net.URL iconUrl = getClass().getResource(
+            filePath
+        );
+        
+        if (iconUrl == null) {
+            return;
+        }
+        
+        javax.swing.ImageIcon original = new javax.swing.ImageIcon(iconUrl);
+        
+        int maxWidth = size;
+        int maxHeight = size;
+
+        double scale = Math.min(
+            (double) maxWidth / original.getIconWidth(),
+            (double) maxHeight / original.getIconHeight()
+        );
+
+        int width = (int) (original.getIconWidth() * scale);
+        int height = (int) (original.getIconHeight() * scale);
+
+        java.awt.Image resized = original.getImage().getScaledInstance(
+            width,
+            height,
+            java.awt.Image.SCALE_SMOOTH
+        );
+        
+        button.setIcon(new javax.swing.ImageIcon(resized));
+    }
+
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+        java.awt.GridBagConstraints gridBagConstraints;
+
+        pnlTicketText = new javax.swing.JPanel();
+        lblTicketTitle = new javax.swing.JLabel();
+        lblTicketMeta = new javax.swing.JLabel();
+        lblYourProblems = new javax.swing.JLabel();
+        priorityBadge = new javax.swing.JButton();
+        statusBadge = new javax.swing.JButton();
+        lblAssignedTime = new javax.swing.JLabel();
+        jSeparator1 = new javax.swing.JSeparator();
+
+        setBackground(java.awt.Color.white);
+        setBorder(javax.swing.BorderFactory.createEmptyBorder(24, 36, 0, 36));
+        setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        setLayout(new java.awt.GridBagLayout());
+
+        pnlTicketText.setBackground(java.awt.Color.white);
+        pnlTicketText.setLayout(new javax.swing.BoxLayout(pnlTicketText, javax.swing.BoxLayout.Y_AXIS));
+
+        lblTicketTitle.setFont(new java.awt.Font("Segoe UI Semibold", 0, 18)); // NOI18N
+        lblTicketTitle.setForeground(new java.awt.Color(18, 36, 59));
+        lblTicketTitle.setText("Faculty email login keeps failing");
+        pnlTicketText.add(lblTicketTitle);
+
+        lblTicketMeta.setFont(new java.awt.Font("Segoe UI", 0, 15)); // NOI18N
+        lblTicketMeta.setForeground(new java.awt.Color(100, 116, 139));
+        lblTicketMeta.setText("#1039 · Faculty Office · Diego Ramos");
+        pnlTicketText.add(lblTicketMeta);
+
+        lblYourProblems.setFont(new java.awt.Font("Segoe UI Semibold", 0, 14)); // NOI18N
+        lblYourProblems.setForeground(new java.awt.Color(17, 124, 128));
+        lblYourProblems.setText("Problems: Email login fails");
+        pnlTicketText.add(lblYourProblems);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 16);
+        add(pnlTicketText, gridBagConstraints);
+
+        priorityBadge.setBackground(new java.awt.Color(255, 229, 229));
+        priorityBadge.setFont(new java.awt.Font("Segoe UI Semibold", 1, 14)); // NOI18N
+        priorityBadge.setForeground(new java.awt.Color(180, 40, 40));
+        priorityBadge.setText("Urgent");
+        priorityBadge.setBorderPainted(false);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 12);
+        add(priorityBadge, gridBagConstraints);
+
+        statusBadge.setBackground(new java.awt.Color(229, 238, 255));
+        statusBadge.setFont(new java.awt.Font("Segoe UI Semibold", 1, 14)); // NOI18N
+        statusBadge.setForeground(new java.awt.Color(49, 93, 178));
+        statusBadge.setText("In Progress");
+        statusBadge.setBorderPainted(false);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 18);
+        add(statusBadge, gridBagConstraints);
+
+        lblAssignedTime.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblAssignedTime.setForeground(new java.awt.Color(100, 116, 139));
+        lblAssignedTime.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+        lblAssignedTime.setText("Assigned 3 h ago");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        add(lblAssignedTime, gridBagConstraints);
+
+        jSeparator1.setForeground(java.awt.Color.lightGray);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 4;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(24, 0, 0, 0);
+        add(jSeparator1, gridBagConstraints);
+    }// </editor-fold>//GEN-END:initComponents
+
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JSeparator jSeparator1;
+    private javax.swing.JLabel lblAssignedTime;
+    private javax.swing.JLabel lblTicketMeta;
+    private javax.swing.JLabel lblTicketTitle;
+    private javax.swing.JLabel lblYourProblems;
+    private javax.swing.JPanel pnlTicketText;
+    private javax.swing.JButton priorityBadge;
+    private javax.swing.JButton statusBadge;
+    // End of variables declaration//GEN-END:variables
+}
