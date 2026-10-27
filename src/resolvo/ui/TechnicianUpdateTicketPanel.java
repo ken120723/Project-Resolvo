@@ -1,0 +1,1128 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JPanel.java to edit this template
+ */
+package resolvo.ui;
+
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import resolvo.ui.components.TechnicianTicketRowPanel;
+
+/**
+ *
+ * @author Ken
+ */
+public class TechnicianUpdateTicketPanel extends javax.swing.JPanel {
+
+    /**
+     * Creates new form RequesterNewTicketPanel
+     */
+    private final java.util.List<TechnicianTicketRowPanel> ticketRows =
+        new java.util.ArrayList<>();
+    
+    private String selectedStatusFilter = "ALL";
+    private String selectedPriorityFilter = "ALL";
+    
+    public TechnicianUpdateTicketPanel() {
+        initComponents();
+        loadLogo();
+        loadIconButton("/resolvo/assets/my_tickets_selected.png", btnMyTickets, 20);
+        loadIconButton("/resolvo/assets/history.png", btnHistory, 20);
+        loadIconButton("/resolvo/assets/in_progress.png", ticketStatusBadge, 10);
+        loadIconButton("/resolvo/assets/arrow_back.png", btnBackButton, 40);
+        
+        loadIcon("/resolvo/assets/history_dot.png", historyDot, 12);
+        loadIcon("/resolvo/assets/history_dot.png", historyDot1, 12);
+        loadIcon("/resolvo/assets/history_dot.png", historyDot2, 12);
+        
+        loadDemoProblems();
+        
+        problemUpdate2.setPanelData(
+                "Keyboard keys not responding",
+                "Hardware"
+        );
+    }
+    
+    
+    private void loadDemoProblems() {
+
+        problem1.isProblemAssigned(true);
+        problem2.setProblemData(
+            "Keyboard keys not responding",
+            "Hardware",
+            "Seanne Adrian",
+            "Open",
+            ""
+        );
+        problem2.isProblemAssigned(true);
+
+        problem3.setProblemData(
+            "Monitor flickers",
+            "Hardware",
+            "Dondex Mayono",
+            "Resolved",
+            "Resolved 19 Oct, 11:05 AM"
+        );
+        problem3.isProblemAssigned(false);
+    }
+    
+    public void loadIconButton(String filePath, JButton button, int size){
+        java.net.URL iconUrl = getClass().getResource(
+            filePath
+        );
+        
+        if (iconUrl == null) {
+            return;
+        }
+        
+        javax.swing.ImageIcon original = new javax.swing.ImageIcon(iconUrl);
+        
+        int maxWidth = size;
+        int maxHeight = size;
+
+        double scale = Math.min(
+            (double) maxWidth / original.getIconWidth(),
+            (double) maxHeight / original.getIconHeight()
+        );
+
+        int width = (int) (original.getIconWidth() * scale);
+        int height = (int) (original.getIconHeight() * scale);
+
+        java.awt.Image resized = original.getImage().getScaledInstance(
+            width,
+            height,
+            java.awt.Image.SCALE_SMOOTH
+        );
+        
+        button.setIcon(new javax.swing.ImageIcon(resized));
+    }
+    
+    public void loadLogo(){
+        java.net.URL logoUrl = getClass().getResource(
+            "/resolvo/assets/resolvo_icon_white.png"
+        );
+        
+        if (logoUrl == null) {
+            return;
+        }
+        
+        javax.swing.ImageIcon original = new javax.swing.ImageIcon(logoUrl);
+        
+        int maxWidth = 40;
+        int maxHeight = 40;
+
+        double scale = Math.min(
+            (double) maxWidth / original.getIconWidth(),
+            (double) maxHeight / original.getIconHeight()
+        );
+
+        int width = (int) (original.getIconWidth() * scale);
+        int height = (int) (original.getIconHeight() * scale);
+
+        java.awt.Image resized = original.getImage().getScaledInstance(
+            width,
+            height,
+            java.awt.Image.SCALE_SMOOTH
+        );
+        
+        lblImage.setIcon(new javax.swing.ImageIcon(resized));
+    }
+    
+    public void loadIcon(String path, JLabel lbl, int size){
+        java.net.URL logoUrl = getClass().getResource(
+            path
+        );
+        
+        if (logoUrl == null) {
+            return;
+        }
+        
+        javax.swing.ImageIcon original = new javax.swing.ImageIcon(logoUrl);
+        
+        int maxWidth = size;
+        int maxHeight = size;
+
+        double scale = Math.min(
+            (double) maxWidth / original.getIconWidth(),
+            (double) maxHeight / original.getIconHeight()
+        );
+
+        int width = (int) (original.getIconWidth() * scale);
+        int height = (int) (original.getIconHeight() * scale);
+
+        java.awt.Image resized = original.getImage().getScaledInstance(
+            width,
+            height,
+            java.awt.Image.SCALE_SMOOTH
+        );
+        
+        lbl.setIcon(new javax.swing.ImageIcon(resized));
+    }
+
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+        java.awt.GridBagConstraints gridBagConstraints;
+
+        buttonGroup1 = new javax.swing.ButtonGroup();
+        groupTicketFilter = new javax.swing.ButtonGroup();
+        groupPriorityFIlter = new javax.swing.ButtonGroup();
+        splitRequester = new javax.swing.JSplitPane();
+        pnlSidebar = new javax.swing.JPanel();
+        pnlBrand = new javax.swing.JPanel();
+        lblImage = new javax.swing.JLabel();
+        lblBrandName = new javax.swing.JLabel();
+        pnlNavButtons = new javax.swing.JPanel();
+        btnMyTickets = new javax.swing.JButton();
+        btnHistory = new javax.swing.JButton();
+        pnlNavSpacer = new javax.swing.JPanel();
+        pnlFooter = new javax.swing.JPanel();
+        jSeparator1 = new javax.swing.JSeparator();
+        lblAvatar = new javax.swing.JLabel();
+        pnlUserText = new javax.swing.JPanel();
+        lblUserName = new javax.swing.JLabel();
+        lblRole = new javax.swing.JLabel();
+        jScrollPane1 = new javax.swing.JScrollPane();
+        pnlTicketPage = new javax.swing.JPanel();
+        pnlMainContent = new javax.swing.JPanel();
+        pnlTicketHeader = new javax.swing.JPanel();
+        btnBackButton = new javax.swing.JButton();
+        jLabel1 = new javax.swing.JLabel();
+        pnlTicketBadge = new javax.swing.JPanel();
+        ticketStatusBadge = new javax.swing.JButton();
+        priorityBadge = new javax.swing.JButton();
+        Ownership = new javax.swing.JButton();
+        pnlColumns = new javax.swing.JPanel();
+        pnlLeftColumn = new javax.swing.JPanel();
+        pnlDetailsCard = new javax.swing.JPanel();
+        lblDetailsHeading = new javax.swing.JLabel();
+        jTextArea1 = new javax.swing.JTextArea();
+        jSeparator2 = new javax.swing.JSeparator();
+        pnlTicketInfo = new javax.swing.JPanel();
+        pnlRequesterInfo = new javax.swing.JPanel();
+        lblRequester = new javax.swing.JLabel();
+        lblName = new javax.swing.JLabel();
+        lblDepartment = new javax.swing.JLabel();
+        pnlLocationInfo = new javax.swing.JPanel();
+        lblRequester1 = new javax.swing.JLabel();
+        lblName1 = new javax.swing.JLabel();
+        lblBuilding = new javax.swing.JLabel();
+        lblFloor = new javax.swing.JLabel();
+        pnlReportedInfo = new javax.swing.JPanel();
+        pnlRequesterInfo3 = new javax.swing.JPanel();
+        lblRequester2 = new javax.swing.JLabel();
+        lblName2 = new javax.swing.JLabel();
+        pnlAllProblemsCard = new javax.swing.JPanel();
+        lblAllProblemsHeading = new javax.swing.JLabel();
+        lblAllProblemsSubtitle = new javax.swing.JLabel();
+        pnlAllProblemsList = new javax.swing.JPanel();
+        problem1 = new resolvo.ui.components.TechnicianProblemOverviewRowPanel();
+        problem2 = new resolvo.ui.components.TechnicianProblemOverviewRowPanel();
+        problem3 = new resolvo.ui.components.TechnicianProblemOverviewRowPanel();
+        pnlHistoryCard = new javax.swing.JPanel();
+        lblHistoryHeading = new javax.swing.JLabel();
+        pnlHistoryList = new javax.swing.JPanel();
+        pnlRow1 = new javax.swing.JPanel();
+        historyDot = new javax.swing.JLabel();
+        pnlTextRow1 = new javax.swing.JPanel();
+        lblHistoryTitle = new javax.swing.JLabel();
+        lblDetail = new javax.swing.JLabel();
+        lblDate = new javax.swing.JLabel();
+        pnlRow2 = new javax.swing.JPanel();
+        historyDot1 = new javax.swing.JLabel();
+        pnlTextRow2 = new javax.swing.JPanel();
+        lblHistoryTitle1 = new javax.swing.JLabel();
+        lblDetail1 = new javax.swing.JLabel();
+        lblDate1 = new javax.swing.JLabel();
+        pnlRow3 = new javax.swing.JPanel();
+        historyDot2 = new javax.swing.JLabel();
+        pnlTextRow3 = new javax.swing.JPanel();
+        lblHistoryTitle2 = new javax.swing.JLabel();
+        lblDetail2 = new javax.swing.JLabel();
+        lblDate2 = new javax.swing.JLabel();
+        pnlRightColumn = new javax.swing.JPanel();
+        pnlUpdateCard = new javax.swing.JPanel();
+        lblUpdateHeading = new javax.swing.JLabel();
+        lblUpdateSubtitle = new javax.swing.JLabel();
+        pnlProblemUpdatesList = new javax.swing.JPanel();
+        problemUpdate1 = new resolvo.ui.components.TechnicianProblemUpdatePanel();
+        problemUpdate2 = new resolvo.ui.components.TechnicianProblemUpdatePanel();
+        btnSaveUpdate = new javax.swing.JButton();
+
+        splitRequester.setDividerLocation(248);
+        splitRequester.setDividerSize(0);
+
+        pnlSidebar.setBackground(new java.awt.Color(16, 36, 59));
+        pnlSidebar.setForeground(new java.awt.Color(16, 36, 59));
+        pnlSidebar.setLayout(new java.awt.BorderLayout());
+
+        pnlBrand.setBackground(new java.awt.Color(16, 36, 59));
+        pnlBrand.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 20, 22));
+
+        lblImage.setPreferredSize(new java.awt.Dimension(40, 40));
+        pnlBrand.add(lblImage);
+
+        lblBrandName.setFont(new java.awt.Font("Inter Medium", 0, 20)); // NOI18N
+        lblBrandName.setForeground(java.awt.Color.white);
+        lblBrandName.setText("Resolvo");
+        lblBrandName.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
+        pnlBrand.add(lblBrandName);
+
+        pnlSidebar.add(pnlBrand, java.awt.BorderLayout.NORTH);
+
+        pnlNavButtons.setBackground(new java.awt.Color(16, 36, 59));
+        pnlNavButtons.setLayout(new java.awt.GridBagLayout());
+
+        btnMyTickets.setBackground(new java.awt.Color(38, 60, 84));
+        btnMyTickets.setFont(new java.awt.Font("Segoe UI", 1, 16)); // NOI18N
+        btnMyTickets.setForeground(java.awt.Color.white);
+        btnMyTickets.setText("My tickets");
+        btnMyTickets.setBorderPainted(false);
+        btnMyTickets.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnMyTickets.setFocusPainted(false);
+        btnMyTickets.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        btnMyTickets.setIconTextGap(12);
+        btnMyTickets.setMaximumSize(new java.awt.Dimension(98, 48));
+        btnMyTickets.setMinimumSize(new java.awt.Dimension(98, 48));
+        btnMyTickets.setPreferredSize(new java.awt.Dimension(98, 48));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(20, 12, 8, 12);
+        pnlNavButtons.add(btnMyTickets, gridBagConstraints);
+
+        btnHistory.setBackground(new java.awt.Color(38, 60, 84));
+        btnHistory.setFont(new java.awt.Font("Segoe UI", 1, 16)); // NOI18N
+        btnHistory.setForeground(java.awt.Color.lightGray);
+        btnHistory.setText("History");
+        btnHistory.setBorderPainted(false);
+        btnHistory.setContentAreaFilled(false);
+        btnHistory.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnHistory.setFocusPainted(false);
+        btnHistory.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        btnHistory.setIconTextGap(12);
+        btnHistory.setMaximumSize(new java.awt.Dimension(115, 48));
+        btnHistory.setMinimumSize(new java.awt.Dimension(115, 48));
+        btnHistory.setPreferredSize(new java.awt.Dimension(98, 48));
+        btnHistory.addActionListener(this::btnHistoryActionPerformed);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 12, 8, 12);
+        pnlNavButtons.add(btnHistory, gridBagConstraints);
+
+        pnlNavSpacer.setBackground(new java.awt.Color(16, 36, 59));
+
+        javax.swing.GroupLayout pnlNavSpacerLayout = new javax.swing.GroupLayout(pnlNavSpacer);
+        pnlNavSpacer.setLayout(pnlNavSpacerLayout);
+        pnlNavSpacerLayout.setHorizontalGroup(
+            pnlNavSpacerLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 248, Short.MAX_VALUE)
+        );
+        pnlNavSpacerLayout.setVerticalGroup(
+            pnlNavSpacerLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 1051, Short.MAX_VALUE)
+        );
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        pnlNavButtons.add(pnlNavSpacer, gridBagConstraints);
+
+        pnlSidebar.add(pnlNavButtons, java.awt.BorderLayout.CENTER);
+
+        pnlFooter.setBackground(new java.awt.Color(16, 36, 59));
+        pnlFooter.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        pnlFooter.setPreferredSize(new java.awt.Dimension(248, 112));
+        pnlFooter.setLayout(new java.awt.GridBagLayout());
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 20, 16, 20);
+        pnlFooter.add(jSeparator1, gridBagConstraints);
+
+        lblAvatar.setBackground(new java.awt.Color(39, 61, 85));
+        lblAvatar.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        lblAvatar.setForeground(java.awt.Color.white);
+        lblAvatar.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        lblAvatar.setText("SA");
+        lblAvatar.setOpaque(true);
+        lblAvatar.setPreferredSize(new java.awt.Dimension(40, 40));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.insets = new java.awt.Insets(0, 20, 18, 12);
+        pnlFooter.add(lblAvatar, gridBagConstraints);
+
+        pnlUserText.setBackground(new java.awt.Color(16, 36, 59));
+        pnlUserText.setLayout(new javax.swing.BoxLayout(pnlUserText, javax.swing.BoxLayout.Y_AXIS));
+
+        lblUserName.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblUserName.setForeground(java.awt.Color.white);
+        lblUserName.setText("Seanne Adrian");
+        pnlUserText.add(lblUserName);
+
+        lblRole.setForeground(new java.awt.Color(170, 184, 200));
+        lblRole.setText("Technician");
+        pnlUserText.add(lblRole);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 18, 20);
+        pnlFooter.add(pnlUserText, gridBagConstraints);
+
+        pnlSidebar.add(pnlFooter, java.awt.BorderLayout.PAGE_END);
+
+        splitRequester.setLeftComponent(pnlSidebar);
+
+        jScrollPane1.setBackground(new java.awt.Color(245, 246, 248));
+        jScrollPane1.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        jScrollPane1.setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
+
+        pnlTicketPage.setBackground(new java.awt.Color(245, 246, 248));
+        pnlTicketPage.setLayout(new java.awt.GridBagLayout());
+
+        pnlMainContent.setBackground(new java.awt.Color(245, 246, 248));
+        pnlMainContent.setLayout(new java.awt.GridBagLayout());
+
+        pnlTicketHeader.setBackground(new java.awt.Color(245, 246, 248));
+        pnlTicketHeader.setLayout(new java.awt.GridBagLayout());
+
+        btnBackButton.setBorder(null);
+        btnBackButton.setBorderPainted(false);
+        btnBackButton.setContentAreaFilled(false);
+        btnBackButton.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnBackButton.setFocusPainted(false);
+        btnBackButton.setPreferredSize(new java.awt.Dimension(40, 40));
+        btnBackButton.addActionListener(this::btnBackButtonActionPerformed);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 12, 0);
+        pnlTicketHeader.add(btnBackButton, gridBagConstraints);
+
+        jLabel1.setFont(new java.awt.Font("Segoe UI Semibold", 0, 32)); // NOI18N
+        jLabel1.setForeground(new java.awt.Color(16, 36, 59));
+        jLabel1.setText("Station 6 in IT Laboratory 2 is not working");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 14, 0);
+        pnlTicketHeader.add(jLabel1, gridBagConstraints);
+
+        pnlTicketBadge.setBackground(new java.awt.Color(245, 246, 248));
+        pnlTicketBadge.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 10, 5));
+
+        ticketStatusBadge.setBackground(new java.awt.Color(229, 238, 255));
+        ticketStatusBadge.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 14)); // NOI18N
+        ticketStatusBadge.setForeground(new java.awt.Color(49, 93, 178));
+        ticketStatusBadge.setText("In progress");
+        ticketStatusBadge.setBorderPainted(false);
+        ticketStatusBadge.setPreferredSize(new java.awt.Dimension(120, 28));
+        pnlTicketBadge.add(ticketStatusBadge);
+
+        priorityBadge.setBackground(new java.awt.Color(255, 235, 219));
+        priorityBadge.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 14)); // NOI18N
+        priorityBadge.setForeground(new java.awt.Color(164, 82, 22));
+        priorityBadge.setText("High Priority");
+        priorityBadge.setBorderPainted(false);
+        priorityBadge.setFocusPainted(false);
+        priorityBadge.setPreferredSize(new java.awt.Dimension(120, 28));
+        pnlTicketBadge.add(priorityBadge);
+
+        Ownership.setBackground(new java.awt.Color(229, 246, 247));
+        Ownership.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 14)); // NOI18N
+        Ownership.setForeground(new java.awt.Color(17, 110, 114));
+        Ownership.setText("2 of 3 problems are yours");
+        Ownership.setBorderPainted(false);
+        Ownership.setFocusPainted(false);
+        Ownership.setPreferredSize(new java.awt.Dimension(200, 28));
+        pnlTicketBadge.add(Ownership);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlTicketHeader.add(pnlTicketBadge, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 28, 0);
+        pnlMainContent.add(pnlTicketHeader, gridBagConstraints);
+
+        pnlColumns.setBackground(new java.awt.Color(245, 246, 248));
+        pnlColumns.setLayout(new java.awt.GridBagLayout());
+
+        pnlLeftColumn.setBackground(new java.awt.Color(245, 246, 248));
+        pnlLeftColumn.setLayout(new java.awt.GridBagLayout());
+
+        pnlDetailsCard.setBackground(java.awt.Color.white);
+        pnlDetailsCard.setBorder(javax.swing.BorderFactory.createEmptyBorder(28, 32, 28, 32));
+        pnlDetailsCard.setLayout(new java.awt.GridBagLayout());
+
+        lblDetailsHeading.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 20)); // NOI18N
+        lblDetailsHeading.setForeground(new java.awt.Color(16, 36, 59));
+        lblDetailsHeading.setText("Details");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 18, 0);
+        pnlDetailsCard.add(lblDetailsHeading, gridBagConstraints);
+
+        jTextArea1.setEditable(false);
+        jTextArea1.setBackground(java.awt.Color.white);
+        jTextArea1.setColumns(20);
+        jTextArea1.setFont(new java.awt.Font("Segoe UI", 0, 16)); // NOI18N
+        jTextArea1.setForeground(new java.awt.Color(64, 81, 106));
+        jTextArea1.setLineWrap(true);
+        jTextArea1.setRows(3);
+        jTextArea1.setText("Several things are wrong at station 6 in the laboratory. The other stations work normally");
+        jTextArea1.setWrapStyleWord(true);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 20, 0);
+        pnlDetailsCard.add(jTextArea1, gridBagConstraints);
+
+        jSeparator2.setBackground(java.awt.Color.lightGray);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 20, 0);
+        pnlDetailsCard.add(jSeparator2, gridBagConstraints);
+
+        pnlTicketInfo.setBackground(java.awt.Color.white);
+        pnlTicketInfo.setLayout(new java.awt.GridBagLayout());
+
+        pnlRequesterInfo.setBackground(java.awt.Color.white);
+        pnlRequesterInfo.setLayout(new javax.swing.BoxLayout(pnlRequesterInfo, javax.swing.BoxLayout.Y_AXIS));
+
+        lblRequester.setFont(new java.awt.Font("Segoe UI Semibold", 0, 14)); // NOI18N
+        lblRequester.setForeground(new java.awt.Color(100, 116, 139));
+        lblRequester.setText("Requester");
+        pnlRequesterInfo.add(lblRequester);
+
+        lblName.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblName.setForeground(new java.awt.Color(18, 36, 59));
+        lblName.setText("IT Laboratory 2");
+        pnlRequesterInfo.add(lblName);
+
+        lblDepartment.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDepartment.setForeground(new java.awt.Color(100, 116, 139));
+        lblDepartment.setText("College of Computer Studies");
+        pnlRequesterInfo.add(lblDepartment);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 16);
+        pnlTicketInfo.add(pnlRequesterInfo, gridBagConstraints);
+
+        pnlLocationInfo.setBackground(java.awt.Color.white);
+        pnlLocationInfo.setLayout(new javax.swing.BoxLayout(pnlLocationInfo, javax.swing.BoxLayout.Y_AXIS));
+
+        lblRequester1.setFont(new java.awt.Font("Segoe UI Semibold", 0, 14)); // NOI18N
+        lblRequester1.setForeground(new java.awt.Color(100, 116, 139));
+        lblRequester1.setText("Location");
+        pnlLocationInfo.add(lblRequester1);
+
+        lblName1.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblName1.setForeground(new java.awt.Color(18, 36, 59));
+        lblName1.setText("IT Laboratory 2");
+        pnlLocationInfo.add(lblName1);
+
+        lblBuilding.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblBuilding.setForeground(new java.awt.Color(100, 116, 139));
+        lblBuilding.setText("College of Computer Studies");
+        pnlLocationInfo.add(lblBuilding);
+
+        lblFloor.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblFloor.setForeground(new java.awt.Color(100, 116, 139));
+        lblFloor.setText("2nd Floor");
+        pnlLocationInfo.add(lblFloor);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 16);
+        pnlTicketInfo.add(pnlLocationInfo, gridBagConstraints);
+
+        pnlReportedInfo.setBackground(java.awt.Color.white);
+        pnlReportedInfo.setLayout(new javax.swing.BoxLayout(pnlReportedInfo, javax.swing.BoxLayout.Y_AXIS));
+
+        javax.swing.GroupLayout pnlRequesterInfo3Layout = new javax.swing.GroupLayout(pnlRequesterInfo3);
+        pnlRequesterInfo3.setLayout(pnlRequesterInfo3Layout);
+        pnlRequesterInfo3Layout.setHorizontalGroup(
+            pnlRequesterInfo3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+        pnlRequesterInfo3Layout.setVerticalGroup(
+            pnlRequesterInfo3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 0, Short.MAX_VALUE)
+        );
+
+        pnlReportedInfo.add(pnlRequesterInfo3);
+
+        lblRequester2.setFont(new java.awt.Font("Segoe UI Semibold", 0, 14)); // NOI18N
+        lblRequester2.setForeground(new java.awt.Color(100, 116, 139));
+        lblRequester2.setText("Reported");
+        pnlReportedInfo.add(lblRequester2);
+
+        lblName2.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblName2.setForeground(new java.awt.Color(18, 36, 59));
+        lblName2.setText("19 Oct, 9:12 AM");
+        pnlReportedInfo.add(lblName2);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlTicketInfo.add(pnlReportedInfo, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        pnlDetailsCard.add(pnlTicketInfo, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 24, 0);
+        pnlLeftColumn.add(pnlDetailsCard, gridBagConstraints);
+
+        pnlAllProblemsCard.setBackground(java.awt.Color.white);
+        pnlAllProblemsCard.setBorder(javax.swing.BorderFactory.createEmptyBorder(28, 32, 28, 32));
+        pnlAllProblemsCard.setLayout(new java.awt.GridBagLayout());
+
+        lblAllProblemsHeading.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 20)); // NOI18N
+        lblAllProblemsHeading.setForeground(new java.awt.Color(16, 36, 59));
+        lblAllProblemsHeading.setText("All problems in this ticket");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 4, 0);
+        pnlAllProblemsCard.add(lblAllProblemsHeading, gridBagConstraints);
+
+        lblAllProblemsSubtitle.setFont(new java.awt.Font("Segoe UI", 0, 15)); // NOI18N
+        lblAllProblemsSubtitle.setForeground(new java.awt.Color(100, 116, 139));
+        lblAllProblemsSubtitle.setText("You can only update the problems assigned to you.");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 20, 0);
+        pnlAllProblemsCard.add(lblAllProblemsSubtitle, gridBagConstraints);
+
+        pnlAllProblemsList.setBackground(java.awt.Color.white);
+        pnlAllProblemsList.setLayout(new java.awt.GridBagLayout());
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 12, 0);
+        pnlAllProblemsList.add(problem1, gridBagConstraints);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 12, 0);
+        pnlAllProblemsList.add(problem2, gridBagConstraints);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 12, 0);
+        pnlAllProblemsList.add(problem3, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        pnlAllProblemsCard.add(pnlAllProblemsList, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 24, 0);
+        pnlLeftColumn.add(pnlAllProblemsCard, gridBagConstraints);
+
+        pnlHistoryCard.setBackground(java.awt.Color.white);
+        pnlHistoryCard.setBorder(javax.swing.BorderFactory.createEmptyBorder(28, 32, 28, 32));
+        pnlHistoryCard.setLayout(new java.awt.GridBagLayout());
+
+        lblHistoryHeading.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 20)); // NOI18N
+        lblHistoryHeading.setForeground(new java.awt.Color(16, 36, 59));
+        lblHistoryHeading.setText("History");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 18, 0);
+        pnlHistoryCard.add(lblHistoryHeading, gridBagConstraints);
+
+        pnlHistoryList.setBackground(java.awt.Color.white);
+        pnlHistoryList.setLayout(new java.awt.GridBagLayout());
+
+        pnlRow1.setBackground(java.awt.Color.white);
+        pnlRow1.setLayout(new java.awt.GridBagLayout());
+
+        historyDot.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        historyDot.setPreferredSize(new java.awt.Dimension(40, 40));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 10);
+        pnlRow1.add(historyDot, gridBagConstraints);
+
+        pnlTextRow1.setBackground(java.awt.Color.white);
+        pnlTextRow1.setLayout(new javax.swing.BoxLayout(pnlTextRow1, javax.swing.BoxLayout.Y_AXIS));
+
+        lblHistoryTitle.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblHistoryTitle.setForeground(new java.awt.Color(18, 36, 59));
+        lblHistoryTitle.setText("Resolved: Monitor flickers");
+        pnlTextRow1.add(lblHistoryTitle);
+
+        lblDetail.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDetail.setForeground(new java.awt.Color(100, 116, 139));
+        lblDetail.setText("Rina Aquino replaced the display cable");
+        pnlTextRow1.add(lblDetail);
+
+        lblDate.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDate.setForeground(new java.awt.Color(100, 116, 139));
+        lblDate.setText("19 Oct, 11:05 AM");
+        pnlTextRow1.add(lblDate);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlRow1.add(pnlTextRow1, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 20, 0);
+        pnlHistoryList.add(pnlRow1, gridBagConstraints);
+
+        pnlRow2.setBackground(java.awt.Color.white);
+        pnlRow2.setLayout(new java.awt.GridBagLayout());
+
+        historyDot1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        historyDot1.setPreferredSize(new java.awt.Dimension(40, 40));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 10);
+        pnlRow2.add(historyDot1, gridBagConstraints);
+
+        pnlTextRow2.setBackground(java.awt.Color.white);
+        pnlTextRow2.setLayout(new javax.swing.BoxLayout(pnlTextRow2, javax.swing.BoxLayout.Y_AXIS));
+
+        lblHistoryTitle1.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblHistoryTitle1.setForeground(new java.awt.Color(18, 36, 59));
+        lblHistoryTitle1.setText("2 problems assigned to you");
+        pnlTextRow2.add(lblHistoryTitle1);
+
+        lblDetail1.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDetail1.setForeground(new java.awt.Color(100, 116, 139));
+        lblDetail1.setText("Lawrence Cataylo, administrator");
+        pnlTextRow2.add(lblDetail1);
+
+        lblDate1.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDate1.setForeground(new java.awt.Color(100, 116, 139));
+        lblDate1.setText("19 Oct, 9:41 AM");
+        pnlTextRow2.add(lblDate1);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlRow2.add(pnlTextRow2, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 20, 0);
+        pnlHistoryList.add(pnlRow2, gridBagConstraints);
+
+        pnlRow3.setBackground(java.awt.Color.white);
+        pnlRow3.setLayout(new java.awt.GridBagLayout());
+
+        historyDot2.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        historyDot2.setPreferredSize(new java.awt.Dimension(40, 40));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 10);
+        pnlRow3.add(historyDot2, gridBagConstraints);
+
+        pnlTextRow3.setBackground(java.awt.Color.white);
+        pnlTextRow3.setLayout(new javax.swing.BoxLayout(pnlTextRow3, javax.swing.BoxLayout.Y_AXIS));
+
+        lblHistoryTitle2.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
+        lblHistoryTitle2.setForeground(new java.awt.Color(18, 36, 59));
+        lblHistoryTitle2.setText("Ticket created");
+        pnlTextRow3.add(lblHistoryTitle2);
+
+        lblDetail2.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDetail2.setForeground(new java.awt.Color(100, 116, 139));
+        lblDetail2.setText("Jenna Cruz set the status to Open");
+        pnlTextRow3.add(lblDetail2);
+
+        lblDate2.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
+        lblDate2.setForeground(new java.awt.Color(100, 116, 139));
+        lblDate2.setText("19 Oct, 9:12 AM");
+        pnlTextRow3.add(lblDate2);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlRow3.add(pnlTextRow3, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlHistoryList.add(pnlRow3, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlHistoryCard.add(pnlHistoryList, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        pnlLeftColumn.add(pnlHistoryCard, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 24);
+        pnlColumns.add(pnlLeftColumn, gridBagConstraints);
+
+        pnlRightColumn.setBackground(new java.awt.Color(245, 246, 248));
+        pnlRightColumn.setPreferredSize(new java.awt.Dimension(340, 360));
+        pnlRightColumn.setLayout(new java.awt.GridBagLayout());
+
+        pnlUpdateCard.setBackground(java.awt.Color.white);
+        pnlUpdateCard.setBorder(javax.swing.BorderFactory.createEmptyBorder(28, 24, 28, 24));
+        pnlUpdateCard.setPreferredSize(new java.awt.Dimension(360, 100));
+        pnlUpdateCard.setLayout(new java.awt.GridBagLayout());
+
+        lblUpdateHeading.setFont(new java.awt.Font("Inter 28pt SemiBold", 0, 20)); // NOI18N
+        lblUpdateHeading.setForeground(new java.awt.Color(16, 36, 59));
+        lblUpdateHeading.setText("Update my problems");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 4, 0);
+        pnlUpdateCard.add(lblUpdateHeading, gridBagConstraints);
+
+        lblUpdateSubtitle.setFont(new java.awt.Font("Segoe UI", 0, 15)); // NOI18N
+        lblUpdateSubtitle.setForeground(new java.awt.Color(64, 81, 106));
+        lblUpdateSubtitle.setText("Set the state of each of your problems.");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 18, 0);
+        pnlUpdateCard.add(lblUpdateSubtitle, gridBagConstraints);
+
+        pnlProblemUpdatesList.setBackground(java.awt.Color.white);
+        pnlProblemUpdatesList.setLayout(new java.awt.GridBagLayout());
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 16, 0);
+        pnlProblemUpdatesList.add(problemUpdate1, gridBagConstraints);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        pnlProblemUpdatesList.add(problemUpdate2, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 20, 0);
+        pnlUpdateCard.add(pnlProblemUpdatesList, gridBagConstraints);
+
+        btnSaveUpdate.setBackground(new java.awt.Color(17, 124, 128));
+        btnSaveUpdate.setFont(new java.awt.Font("Segoe UI", 1, 16)); // NOI18N
+        btnSaveUpdate.setForeground(java.awt.Color.white);
+        btnSaveUpdate.setText("Save Updates");
+        btnSaveUpdate.setBorderPainted(false);
+        btnSaveUpdate.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnSaveUpdate.setFocusPainted(false);
+        btnSaveUpdate.setMinimumSize(new java.awt.Dimension(75, 48));
+        btnSaveUpdate.setPreferredSize(new java.awt.Dimension(75, 48));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        pnlUpdateCard.add(btnSaveUpdate, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        pnlRightColumn.add(pnlUpdateCard, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        pnlColumns.add(pnlRightColumn, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        pnlMainContent.add(pnlColumns, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(40, 40, 40, 40);
+        pnlTicketPage.add(pnlMainContent, gridBagConstraints);
+
+        jScrollPane1.setViewportView(pnlTicketPage);
+
+        splitRequester.setRightComponent(jScrollPane1);
+
+        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
+        this.setLayout(layout);
+        layout.setHorizontalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(splitRequester)
+        );
+        layout.setVerticalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(splitRequester, javax.swing.GroupLayout.DEFAULT_SIZE, 1379, Short.MAX_VALUE)
+        );
+    }// </editor-fold>//GEN-END:initComponents
+
+    private void btnHistoryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnHistoryActionPerformed
+        java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
+
+        if (window instanceof MainFrame) {
+        ((MainFrame) window).showPage("");
+        }
+    }//GEN-LAST:event_btnHistoryActionPerformed
+
+    private void btnBackButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBackButtonActionPerformed
+        java.awt.Window window =
+        javax.swing.SwingUtilities.getWindowAncestor(this);
+
+        if (window instanceof MainFrame) {
+            ((MainFrame) window).showPage("TECHNICIAN_TICKETS");
+        }
+    }//GEN-LAST:event_btnBackButtonActionPerformed
+
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton Ownership;
+    private javax.swing.JButton btnBackButton;
+    private javax.swing.JButton btnHistory;
+    private javax.swing.JButton btnMyTickets;
+    private javax.swing.JButton btnSaveUpdate;
+    private javax.swing.ButtonGroup buttonGroup1;
+    private javax.swing.ButtonGroup groupPriorityFIlter;
+    private javax.swing.ButtonGroup groupTicketFilter;
+    private javax.swing.JLabel historyDot;
+    private javax.swing.JLabel historyDot1;
+    private javax.swing.JLabel historyDot2;
+    private javax.swing.JLabel jLabel1;
+    private javax.swing.JScrollPane jScrollPane1;
+    private javax.swing.JSeparator jSeparator1;
+    private javax.swing.JSeparator jSeparator2;
+    private javax.swing.JTextArea jTextArea1;
+    private javax.swing.JLabel lblAllProblemsHeading;
+    private javax.swing.JLabel lblAllProblemsSubtitle;
+    private javax.swing.JLabel lblAvatar;
+    private javax.swing.JLabel lblBrandName;
+    private javax.swing.JLabel lblBuilding;
+    private javax.swing.JLabel lblDate;
+    private javax.swing.JLabel lblDate1;
+    private javax.swing.JLabel lblDate2;
+    private javax.swing.JLabel lblDepartment;
+    private javax.swing.JLabel lblDetail;
+    private javax.swing.JLabel lblDetail1;
+    private javax.swing.JLabel lblDetail2;
+    private javax.swing.JLabel lblDetailsHeading;
+    private javax.swing.JLabel lblFloor;
+    private javax.swing.JLabel lblHistoryHeading;
+    private javax.swing.JLabel lblHistoryTitle;
+    private javax.swing.JLabel lblHistoryTitle1;
+    private javax.swing.JLabel lblHistoryTitle2;
+    private javax.swing.JLabel lblImage;
+    private javax.swing.JLabel lblName;
+    private javax.swing.JLabel lblName1;
+    private javax.swing.JLabel lblName2;
+    private javax.swing.JLabel lblRequester;
+    private javax.swing.JLabel lblRequester1;
+    private javax.swing.JLabel lblRequester2;
+    private javax.swing.JLabel lblRole;
+    private javax.swing.JLabel lblUpdateHeading;
+    private javax.swing.JLabel lblUpdateSubtitle;
+    private javax.swing.JLabel lblUserName;
+    private javax.swing.JPanel pnlAllProblemsCard;
+    private javax.swing.JPanel pnlAllProblemsList;
+    private javax.swing.JPanel pnlBrand;
+    private javax.swing.JPanel pnlColumns;
+    private javax.swing.JPanel pnlDetailsCard;
+    private javax.swing.JPanel pnlFooter;
+    private javax.swing.JPanel pnlHistoryCard;
+    private javax.swing.JPanel pnlHistoryList;
+    private javax.swing.JPanel pnlLeftColumn;
+    private javax.swing.JPanel pnlLocationInfo;
+    private javax.swing.JPanel pnlMainContent;
+    private javax.swing.JPanel pnlNavButtons;
+    private javax.swing.JPanel pnlNavSpacer;
+    private javax.swing.JPanel pnlProblemUpdatesList;
+    private javax.swing.JPanel pnlReportedInfo;
+    private javax.swing.JPanel pnlRequesterInfo;
+    private javax.swing.JPanel pnlRequesterInfo3;
+    private javax.swing.JPanel pnlRightColumn;
+    private javax.swing.JPanel pnlRow1;
+    private javax.swing.JPanel pnlRow2;
+    private javax.swing.JPanel pnlRow3;
+    private javax.swing.JPanel pnlSidebar;
+    private javax.swing.JPanel pnlTextRow1;
+    private javax.swing.JPanel pnlTextRow2;
+    private javax.swing.JPanel pnlTextRow3;
+    private javax.swing.JPanel pnlTicketBadge;
+    private javax.swing.JPanel pnlTicketHeader;
+    private javax.swing.JPanel pnlTicketInfo;
+    private javax.swing.JPanel pnlTicketPage;
+    private javax.swing.JPanel pnlUpdateCard;
+    private javax.swing.JPanel pnlUserText;
+    private javax.swing.JButton priorityBadge;
+    private resolvo.ui.components.TechnicianProblemOverviewRowPanel problem1;
+    private resolvo.ui.components.TechnicianProblemOverviewRowPanel problem2;
+    private resolvo.ui.components.TechnicianProblemOverviewRowPanel problem3;
+    private resolvo.ui.components.TechnicianProblemUpdatePanel problemUpdate1;
+    private resolvo.ui.components.TechnicianProblemUpdatePanel problemUpdate2;
+    private javax.swing.JSplitPane splitRequester;
+    private javax.swing.JButton ticketStatusBadge;
+    // End of variables declaration//GEN-END:variables
+}
