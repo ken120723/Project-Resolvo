@@ -8,6 +8,12 @@ package resolvo.ui;
  *
  * @author Ken
  */
+
+import resolvo.database.clsConnections;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import javax.swing.JButton;
 public class CreateAccountPanel extends javax.swing.JPanel {
 
@@ -16,7 +22,32 @@ public class CreateAccountPanel extends javax.swing.JPanel {
      */
     public CreateAccountPanel() {
         initComponents();
+        loadDepartments();
         loadLogo();
+    }
+    
+    private void loadDepartments(){
+        cbDepartment.removeAllItems();
+
+        String sql = """
+            SELECT department_name
+            FROM department
+            ORDER BY department_name
+            """;
+
+        try (
+            Connection conn = new clsConnections().setConnection(null,"root", "");
+            PreparedStatement statement = conn.prepareStatement(sql);
+            ResultSet result = statement.executeQuery() 
+        ) {
+            while (result.next()) {
+                cbDepartment.addItem(result.getString("department_name"));
+            }
+
+        } catch (SQLException e) {
+            lblError.setText("Could not load departments.");
+            e.printStackTrace();
+        }
     }
     
     public void loadLogo(){
@@ -198,10 +229,10 @@ public class CreateAccountPanel extends javax.swing.JPanel {
                         .addComponent(lblBrandName, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addComponent(lblImage, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(125, 125, 125)
-                .addComponent(lblHook, javax.swing.GroupLayout.PREFERRED_SIZE, 177, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(32, 32, 32)
+                .addComponent(lblHook, javax.swing.GroupLayout.PREFERRED_SIZE, 191, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(18, 18, 18)
                 .addComponent(jTextArea2, javax.swing.GroupLayout.PREFERRED_SIZE, 53, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 176, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 175, Short.MAX_VALUE)
                 .addComponent(jLabel1)
                 .addGap(46, 46, 46))
         );
@@ -220,8 +251,8 @@ public class CreateAccountPanel extends javax.swing.JPanel {
         pnlForm.setLayout(new java.awt.GridBagLayout());
 
         pnlSignUp.setBackground(new java.awt.Color(245, 246, 248));
-        pnlSignUp.setMinimumSize(new java.awt.Dimension(320, 560));
-        pnlSignUp.setPreferredSize(new java.awt.Dimension(416, 600));
+        pnlSignUp.setMinimumSize(new java.awt.Dimension(320, 650));
+        pnlSignUp.setPreferredSize(new java.awt.Dimension(416, 700));
         pnlSignUp.setLayout(new java.awt.GridBagLayout());
 
         lblSignUp.setFont(new java.awt.Font("Inter Medium", 0, 36)); // NOI18N
@@ -344,12 +375,13 @@ public class CreateAccountPanel extends javax.swing.JPanel {
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.ipadx = 152;
         gridBagConstraints.ipady = 22;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.weightx = 0.5;
-        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 6);
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 10, 0);
         pnlDeptPhone.add(cbDepartment, gridBagConstraints);
 
         lblDepartment.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
@@ -358,35 +390,37 @@ public class CreateAccountPanel extends javax.swing.JPanel {
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.weightx = 0.5;
-        gridBagConstraints.insets = new java.awt.Insets(0, 0, 4, 6);
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 4, 0);
         pnlDeptPhone.add(lblDepartment, gridBagConstraints);
 
         txtPhoneNumber.setPreferredSize(new java.awt.Dimension(400, 48));
         txtPhoneNumber.addActionListener(this::txtPhoneNumberActionPerformed);
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.ipadx = 110;
         gridBagConstraints.ipady = 26;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.weightx = 0.5;
-        gridBagConstraints.insets = new java.awt.Insets(0, 6, 0, 0);
+        gridBagConstraints.weightx = 1.0;
         pnlDeptPhone.add(txtPhoneNumber, gridBagConstraints);
 
         lblPhoneNumber.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         lblPhoneNumber.setForeground(new java.awt.Color(32, 48, 71));
         lblPhoneNumber.setText("Phone number (Optional)");
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.weightx = 0.5;
-        gridBagConstraints.insets = new java.awt.Insets(0, 6, 4, 0);
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 4, 0);
         pnlDeptPhone.add(lblPhoneNumber, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -677,6 +711,7 @@ public class CreateAccountPanel extends javax.swing.JPanel {
         String email = txtEmail.getText().trim();
         String password = new String(txtPassword.getPassword());
         String confirmPassword = new String(txtConfirmPassword.getPassword());
+        String phoneNumber = txtPhoneNumber.getText().trim();
 
         // Clear old errors.
         lblError.setText("");
@@ -693,15 +728,66 @@ public class CreateAccountPanel extends javax.swing.JPanel {
             txtConfirmPassword.selectAll();
             return;
         }
-
-        // Successful test sign-in.
-        lblError.setForeground(new java.awt.Color(20, 124, 128));
-        lblError.setText("Create Account successfuly.");
         
-        java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
+        String sql = """
+            INSERT INTO account (
+                role_id,
+                department_id,
+                first_name,
+                last_name,
+                email,
+                password_hash,
+                phone_number,
+                is_active
+            )
+            SELECT
+                r.role_id,
+                d.department_id,
+                ?,
+                ?,
+                ?,
+                MD5(?),
+                ?,
+                1
+            FROM `role` r
+            JOIN department d
+            WHERE r.role_name = 'Requester'
+                AND d.department_name = ?
+            """;
+        
+        try(
+            Connection conn = new clsConnections().setConnection(null, "root", "");
+            PreparedStatement statement = conn.prepareStatement(sql)
+        ){
+            statement.setString(1, firstName);
+            statement.setString(2, lastName);
+            statement.setString(3, email);
+            statement.setString(4, password);
+            statement.setString(5, phoneNumber.isEmpty() ? null : phoneNumber);
+            statement.setString(6, department);
+            
+            int rowsAdded = statement.executeUpdate();
+            
+            if (rowsAdded == 0) {
+                lblError.setText("Could not create the account. Check the department.");
+                return;
+            }
 
-        if (window instanceof MainFrame) {
-        ((MainFrame) window).showPage("SIGN_IN");
+            lblError.setForeground(new java.awt.Color(20, 124, 128));
+            lblError.setText("Account created. Please sign in.");
+
+            java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
+
+            if (window instanceof MainFrame) {
+                ((MainFrame) window).showPage("SIGN_IN");
+            }
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {
+                lblError.setText("That email address is already registered.");
+            } else {
+                lblError.setText("Could not create the account.");
+                e.printStackTrace();
+            }    
         }
     }//GEN-LAST:event_btnCreateAccountActionPerformed
 

@@ -10,6 +10,12 @@ package resolvo.ui;
  */
 import java.awt.Image;
 import javax.swing.ImageIcon;
+import resolvo.database.clsConnections;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
 public class SignInPanel extends javax.swing.JPanel {
 
     /**
@@ -136,7 +142,7 @@ public class SignInPanel extends javax.swing.JPanel {
                         .addGap(18, 18, 18)
                         .addComponent(lblBrandName))
                     .addComponent(jLabel1))
-                .addContainerGap(38, Short.MAX_VALUE))
+                .addContainerGap(109, Short.MAX_VALUE))
         );
         pnlBrandingLayout.setVerticalGroup(
             pnlBrandingLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -148,10 +154,10 @@ public class SignInPanel extends javax.swing.JPanel {
                         .addComponent(lblBrandName, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addComponent(lblImage, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addGap(138, 138, 138)
-                .addComponent(lblHook, javax.swing.GroupLayout.PREFERRED_SIZE, 177, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(37, 37, 37)
+                .addComponent(lblHook, javax.swing.GroupLayout.PREFERRED_SIZE, 188, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(26, 26, 26)
                 .addComponent(jTextArea2, javax.swing.GroupLayout.PREFERRED_SIZE, 53, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 168, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 167, Short.MAX_VALUE)
                 .addComponent(jLabel1)
                 .addGap(38, 38, 38))
         );
@@ -390,28 +396,70 @@ public class SignInPanel extends javax.swing.JPanel {
             return;
         }
 
-        // Temporary test account.
-        // Replace this with database validation later.
-        boolean validLogin = email.equalsIgnoreCase("student@foundationu.com")
-        && password.equals("CampusFix123");
+        String sql = """
+            SELECT a.account_id, r.role_name
+            FROM account a
+            JOIN `role` r ON r.role_id = a.role_id
+            WHERE a.email = ?
+                AND a.password_hash = MD5(?)
+                AND a.is_active = 1
+            """;
+        
+        String roleName = null;
+        int accountId = 0;
+        
+        try (
+            Connection conn = new clsConnections().setConnection(null, "root", "");
+            PreparedStatement statement = conn.prepareStatement(sql)
+        ) {
+            statement.setString(1, email);
+            statement.setString(2, password);
 
-        if (!validLogin) {
-            txtPassword.setBackground(new java.awt.Color(255, 235, 235));
-            lblLoginError.setText("Incorrect email or password.");
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    txtPassword.setBackground(new java.awt.Color(255, 235, 235));
+                    lblLoginError.setText("Incorrect email or password.");
+                    return;
+                }
+                
+                roleName = result.getString("role_name");
+                accountId = result.getInt("account_id");
+            }
 
-            txtPassword.requestFocusInWindow();
-            txtPassword.selectAll();
+        } catch (SQLException e) {
+            lblLoginError.setText("Could not connect to the database.");
+            e.printStackTrace();
             return;
         }
-
-        // Successful test sign-in.
+        // Successful sign-in.
         lblLoginError.setForeground(new java.awt.Color(20, 124, 128));
         lblLoginError.setText("Sign in successful.");
         
+
+        String pageName;
+
+        switch (roleName.toLowerCase()) {
+            case "requester":
+                pageName = "REQUESTER_TICKETS";
+                break;
+
+            case "technician":
+                pageName = "TECHNICIAN_TICKETS";
+                break;
+
+            case "administrator":
+                pageName = "ADMIN_DASHBOARD";
+                break;
+
+            default:
+                lblLoginError.setText("Your account has an unknown role.");
+                return;
+        }
+
         java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
 
         if (window instanceof MainFrame) {
-            ((MainFrame) window).showPage("REQUESTER_TICKETS");
+            ((MainFrame) window).showPage(pageName);
         }
     }//GEN-LAST:event_btnSignInActionPerformed
 

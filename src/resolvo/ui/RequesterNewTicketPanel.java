@@ -5,12 +5,16 @@
 package resolvo.ui;
 
 import javax.swing.JButton;
+import javax.swing.JOptionPane;
+import java.sql.*;
+import java.util.List;
 
 /**
  *
  * @author Ken
  */
 public class RequesterNewTicketPanel extends javax.swing.JPanel {
+    private boolean loadingLocationChoices;
 
     /**
      * Creates new form RequesterNewTicketPanel
@@ -21,8 +25,6 @@ public class RequesterNewTicketPanel extends javax.swing.JPanel {
         loadIconButton("/resolvo/assets/my_tickets.png", btnMyTickets,20);
         loadIconButton("/resolvo/assets/new_ticket_selected.png", btnNewTickets,20);
         loadIconButton("/resolvo/assets/add_problem.png", btnAddProblem,20);
-        
-        problem1.setRemoveVisibility(false);
     }
     
     public void loadIconButton(String filePath, JButton button, int size){
@@ -911,9 +913,9 @@ public class RequesterNewTicketPanel extends javax.swing.JPanel {
     private javax.swing.JButton btnNewTickets;
     private javax.swing.JButton btnSubmitTicket;
     private javax.swing.ButtonGroup buttonGroup1;
-    private javax.swing.JComboBox<String> cbBuilding;
-    private javax.swing.JComboBox<String> cbFloor;
-    private javax.swing.JComboBox<String> cbRoom;
+    @SuppressWarnings("rawtypes") private javax.swing.JComboBox cbBuilding;
+    @SuppressWarnings("rawtypes") private javax.swing.JComboBox cbFloor;
+    @SuppressWarnings("rawtypes") private javax.swing.JComboBox cbRoom;
     private javax.swing.ButtonGroup groupUrgency;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;

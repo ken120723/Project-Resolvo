@@ -38,7 +38,15 @@ public class MainFrame extends javax.swing.JFrame {
         pnlCards.add(new AdministratorAssignTicketPanel(),"ADMIN_ASSIGN");
         pnlCards.add(new AdministratorUsersPanel(), "ADMIN_USERS");
 
-        showPage("ADMIN_DASHBOARD");
+        javax.swing.JMenu adminMenu = new javax.swing.JMenu("Admin");
+        javax.swing.JMenuItem manageLocations = new javax.swing.JMenuItem("Location manager");
+        manageLocations.addActionListener(e -> showPage("ADMIN_LOCATIONS"));
+        adminMenu.add(manageLocations);
+        javax.swing.JMenuBar menuBar = new javax.swing.JMenuBar();
+        menuBar.add(adminMenu);
+        setJMenuBar(menuBar);
+
+        showPage("SIGN_IN");
     }
     
     private final java.awt.CardLayout cards = new java.awt.CardLayout();
