@@ -216,6 +216,62 @@ public class TechnicianHistoryRowPanel extends javax.swing.JPanel {
         add(pnlStatusColumn, gridBagConstraints);
     }// </editor-fold>//GEN-END:initComponents
 
+    
+    public void setHistoryData(
+        String problemName,
+        String categoryName,
+        String problemDescription,
+        String ticketTitle,
+        int ticketId,
+        String roomName,
+        String buildingAndFloor,
+        String assignedAt,
+        String resolvedAt,
+        String duration,
+        String status
+) {
+    jLabel1.setText(problemName);
+    jLabel2.setText(categoryName);
+    jLabel3.setText("<html>" + safeHtml(problemDescription) + "</html>");
+
+    jLabel4.setText(ticketTitle);
+    jLabel5.setText("#" + ticketId);
+
+    jLabel6.setText(roomName);
+    jLabel7.setText(buildingAndFloor);
+
+    jLabel8.setText(assignedAt);
+    jLabel9.setText(resolvedAt);
+    jLabel10.setText(duration);
+
+    btnStatus.setText(status);
+
+    if ("Resolved".equalsIgnoreCase(status)) {
+        btnStatus.setBackground(new java.awt.Color(226, 245, 231));
+        btnStatus.setForeground(new java.awt.Color(45, 134, 70));
+        loadIconButton("/resolvo/assets/resolved.png", btnStatus, 10);
+    } else if ("Reassigned".equalsIgnoreCase(status)) {
+        btnStatus.setBackground(new java.awt.Color(255, 247, 220));
+        btnStatus.setForeground(new java.awt.Color(166, 112, 0));
+        btnStatus.setIcon(null);
+    } else {
+        btnStatus.setBackground(new java.awt.Color(225, 237, 250));
+        btnStatus.setForeground(new java.awt.Color(43, 102, 164));
+        btnStatus.setIcon(null);
+    }
+}
+
+private String safeHtml(String text) {
+    if (text == null || text.trim().isEmpty()) {
+        return "No extra problem details.";
+    }
+
+    return text
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\n", "<br>");
+}
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnStatus;

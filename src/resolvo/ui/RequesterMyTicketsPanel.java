@@ -5,37 +5,315 @@
 package resolvo.ui;
 
 import javax.swing.JButton;
+import java.awt.GridBagConstraints;
+import java.awt.Insets;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import javax.swing.JLabel;
+import resolvo.database.UserSession;
+import resolvo.database.clsConnections;
+import resolvo.ui.components.RequesterTicketCardPanel;
 
 /**
  *
  * @author Ken
  */
 public class RequesterMyTicketsPanel extends javax.swing.JPanel {
+    
+    private Connection openConnection() {
+    return new clsConnections().setConnection();
+}
 
+private void loadTickets() {
+    int accountId = UserSession.getAccountId();
+
+    if (accountId == -1) {
+        return;
+    }
+
+    pnlTicketList.removeAll();
+    
+    pnlTicketList.setMinimumSize(
+        new java.awt.Dimension(0, 0)
+    );
+
+    pnlTicketList.setPreferredSize(null);
+
+    String sql = """
+        SELECT
+            t.ticket_id,
+            t.title,
+            b.building_name,
+            f.floor_name,
+            r.room_name,
+            ts.status_name,
+            COUNT(tp.ticket_problem_id) AS total_problems,
+            SUM(
+                CASE
+                    WHEN ps.status_name = 'Resolved' THEN 1
+                    ELSE 0
+                END
+            ) AS resolved_problems
+        FROM ticket t
+        JOIN location l
+            ON l.location_id = t.location_id
+        JOIN building b
+            ON b.building_id = l.building_id
+        JOIN floor f
+            ON f.floor_id = l.floor_id
+        JOIN room r
+            ON r.room_id = l.room_id
+        JOIN ticket_status ts
+            ON ts.ticket_status_id = t.ticket_status_id
+        LEFT JOIN ticket_problem tp
+            ON tp.ticket_id = t.ticket_id
+        LEFT JOIN problem_status ps
+            ON ps.problem_status_id = tp.problem_status_id
+        WHERE t.requester_account_id = ?
+        GROUP BY
+            t.ticket_id,
+            t.title,
+            b.building_name,
+            f.floor_name,
+            r.room_name,
+            ts.status_name,
+            t.date_created
+        ORDER BY t.date_created DESC
+        """;
+
+    int row = 0;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement = connection.prepareStatement(sql)
+    ) {
+        if (connection == null) {
+            throw new SQLException("Database connection failed.");
+        }
+
+        statement.setInt(1, accountId);
+
+        try (ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                int ticketId = result.getInt("ticket_id");
+                String title = result.getString("title");
+
+                String details =
+                    "#" + ticketId
+                    + " · " + result.getString("building_name")
+                    + " · " + result.getString("floor_name")
+                    + " · " + result.getString("room_name");
+
+                String status = result.getString("status_name");
+                int totalProblems = result.getInt("total_problems");
+                int resolvedProblems = result.getInt("resolved_problems");
+
+                RequesterTicketCardPanel card =
+                    new RequesterTicketCardPanel();
+
+                card.setTicketData(
+                    title,
+                    details,
+                    status,
+                    resolvedProblems,
+                    totalProblems
+                );
+                
+                card.setCursor(
+                    new java.awt.Cursor(
+                        java.awt.Cursor.HAND_CURSOR
+                    )
+                );
+
+                card.addMouseListener(
+                    new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mouseClicked(
+                            java.awt.event.MouseEvent event
+                        ) {
+                            UserSession.setSelectedTicketId(ticketId);
+
+                            java.awt.Window window =
+                                javax.swing.SwingUtilities.getWindowAncestor(
+                                    RequesterMyTicketsPanel.this
+                                );
+
+                            if (window instanceof MainFrame) {
+                                ((MainFrame) window).showPage(
+                                    "REQUESTER_DETAIL_TICKET"
+                                );
+                            }
+                        }
+                    }
+                );
+
+                GridBagConstraints constraints =
+                    new GridBagConstraints();
+
+                constraints.gridx = 0;
+                constraints.gridy = row++;
+                constraints.fill =
+                    GridBagConstraints.HORIZONTAL;
+                constraints.anchor =
+                    GridBagConstraints.NORTHWEST;
+                constraints.weightx = 1.0;
+                constraints.insets =
+                    new Insets(0, 0, 18, 0);
+
+                pnlTicketList.add(card, constraints);
+            }
+        }
+
+        if (row == 0) {
+            JLabel emptyLabel = new JLabel(
+                "You have not submitted any tickets yet."
+            );
+
+            emptyLabel.setFont(
+                new java.awt.Font(
+                    "Segoe UI",
+                    java.awt.Font.PLAIN,
+                    16
+                )
+            );
+
+            emptyLabel.setForeground(
+                new java.awt.Color(100, 116, 139)
+            );
+
+            GridBagConstraints constraints =
+                new GridBagConstraints();
+
+            constraints.gridx = 0;
+            constraints.gridy = 0;
+            constraints.anchor =
+                GridBagConstraints.NORTHWEST;
+            constraints.weightx = 1.0;
+
+            pnlTicketList.add(emptyLabel, constraints);
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+
+        JLabel errorLabel = new JLabel(
+            "Could not load your tickets."
+        );
+
+        errorLabel.setForeground(
+            new java.awt.Color(180, 35, 24)
+        );
+
+        pnlTicketList.add(errorLabel);
+    }
+
+    GridBagConstraints spacerConstraints =
+        new GridBagConstraints();
+
+    spacerConstraints.gridx = 0;
+    spacerConstraints.gridy = row + 1;
+    spacerConstraints.fill = GridBagConstraints.BOTH;
+    spacerConstraints.weightx = 1.0;
+    spacerConstraints.weighty = 1.0;
+
+    javax.swing.JPanel dynamicSpacer =
+        new javax.swing.JPanel();
+
+    dynamicSpacer.setOpaque(false);
+
+    pnlTicketList.add(
+        dynamicSpacer,
+        spacerConstraints
+    );
+
+    pnlTicketList.revalidate();
+    pnlTicketList.repaint();
+}
+
+private void loadProfile() {
+    lblUserName.setText(UserSession.getFullName());
+    lblRole.setText(UserSession.getRoleName());
+    lblAvatar.setText(UserSession.getInitials());
+}
+private void loadProfileFooter() {
+    lblAvatar.setText(UserSession.getInitials());
+    lblUserName.setText(UserSession.getFullName());
+    lblRole.setText(UserSession.getRoleName());
+}
+
+private void restoreFooterStyle() {
+    java.awt.Color sidebarColor =
+        new java.awt.Color(16, 36, 59);
+
+    java.awt.Color separatorColor =
+        new java.awt.Color(58, 80, 104);
+
+    pnlFooter.setBackground(sidebarColor);
+
+    pnlFooter.setMinimumSize(
+        new java.awt.Dimension(248, 112)
+    );
+
+    pnlFooter.setPreferredSize(
+        new java.awt.Dimension(248, 112)
+    );
+
+    jSeparator1.setForeground(separatorColor);
+    jSeparator1.setBackground(separatorColor);
+
+    lblAvatar.setOpaque(true);
+
+    lblAvatar.setBackground(
+        new java.awt.Color(39, 61, 85)
+    );
+
+    lblAvatar.setForeground(java.awt.Color.WHITE);
+
+    lblAvatar.setHorizontalAlignment(
+        javax.swing.SwingConstants.CENTER
+    );
+
+    lblAvatar.setMinimumSize(
+        new java.awt.Dimension(40, 40)
+    );
+
+    lblAvatar.setPreferredSize(
+        new java.awt.Dimension(40, 40)
+    );
+
+    lblAvatar.setMaximumSize(
+        new java.awt.Dimension(40, 40)
+    );
+
+    pnlFooter.revalidate();
+    pnlFooter.repaint();
+}
     /**
      * Creates new form RequesterNewTicketPanel
      */
     public RequesterMyTicketsPanel() {
         initComponents();
+        loadProfileFooter();
+        restoreFooterStyle();
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                loadProfileFooter();
+                loadTickets();
+                
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    jScrollPane2.getVerticalScrollBar().setValue(0);
+                });
+            }
+        });
         loadLogo();
         loadIconButton("/resolvo/assets/my_tickets_selected.png", btnMyTickets);
         loadIconButton("/resolvo/assets/new_ticket.png", btnNewTickets);
         loadIconButton("/resolvo/assets/new_ticket_selected.png", btnCreateTicket);
-        
-        ticketCard2.setTicketData(
-            "Account problems at the Registrar's Office",
-            "#1018 · Administration Building · Ground floor · Registrar's Office",
-            "Resolved",
-            2,
-            2
-        );
-        ticketCard3.setTicketData(
-            "Printing problems in IT Laboratory 1",
-            "#1007 · Building A · 1st floor · IT Laboratory 1",
-            "Closed",
-            2,
-            2
-        );
     }
     
     public void loadIconButton(String filePath, JButton button){
@@ -264,7 +542,7 @@ public class RequesterMyTicketsPanel extends javax.swing.JPanel {
 
         lblUserName.setFont(new java.awt.Font("Segoe UI Semibold", 0, 16)); // NOI18N
         lblUserName.setForeground(java.awt.Color.white);
-        lblUserName.setText("Vic Altaya");
+        lblUserName.setText("Shiercane Brent Albaran");
         pnlUserText.add(lblUserName);
 
         lblRole.setForeground(new java.awt.Color(170, 184, 200));

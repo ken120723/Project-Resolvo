@@ -7,6 +7,15 @@ package resolvo.ui;
 import javax.swing.JButton;
 import resolvo.ui.components.TechnicianTicketRowPanel;
 
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import resolvo.database.UserSession;
+import resolvo.database.clsConnections;
+
 /**
  *
  * @author Ken
@@ -28,9 +37,23 @@ public class TechnicianMyTicketPanel extends javax.swing.JPanel {
         loadIconButton("/resolvo/assets/my_tickets_selected.png", btnMyTickets, 20);
         loadIconButton("/resolvo/assets/history.png", btnHistory, 20);
         
-        loadDemoTickets();
-        showTickets();
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                refreshFooterProfile();
+                loadRealTickets();
+            }
+        });
     }
+    
+private void refreshFooterProfile() {
+    lblAvatar.setText(UserSession.getInitials());
+    lblUserName.setText(UserSession.getFullName());
+    lblRole.setText(UserSession.getRoleName());
+
+    lblAvatar.revalidate();
+    lblAvatar.repaint();
+}
     
     private void showTickets() {
         pnlTicketListCard.removeAll();
@@ -59,6 +82,231 @@ public class TechnicianMyTicketPanel extends javax.swing.JPanel {
         pnlTicketListCard.revalidate();
         pnlTicketListCard.repaint();
     }
+    
+    private Connection openConnection() {
+        return new clsConnections().setConnection();
+    }
+
+private String databaseNameToKey(String value) {
+    if (value == null) {
+        return "OPEN";
+    }
+
+    return value
+        .toUpperCase()
+        .replace(" ", "_");
+}
+
+private void loadRealTickets() {
+    int technicianId = UserSession.getAccountId();
+
+    if (technicianId == -1) {
+        return;
+    }
+
+    ticketRows.clear();
+    
+    int ticketCount = 0;
+    int unresolvedProblemCount = 0;
+    int urgentTicketCount = 0;
+
+    String sql = """
+    SELECT
+        t.ticket_id,
+        t.title,
+        t.date_created,
+        r.room_name,
+        requester.first_name AS requester_first_name,
+        requester.last_name AS requester_last_name,
+        priority.priority_name,
+        ticket_status.status_name,
+        COUNT(DISTINCT problem.ticket_problem_id)
+            AS unresolved_problem_count,
+        GROUP_CONCAT(
+            DISTINCT problem_type.problem_name
+            ORDER BY problem_type.problem_name
+            SEPARATOR ', '
+        ) AS assigned_problems
+    FROM ticket_assignment assignment
+    JOIN ticket_problem problem
+        ON problem.ticket_problem_id =
+           assignment.ticket_problem_id
+    JOIN problem_status problem_status
+        ON problem_status.problem_status_id =
+           problem.problem_status_id
+    JOIN ticket t
+        ON t.ticket_id = problem.ticket_id
+    JOIN account requester
+        ON requester.account_id =
+           t.requester_account_id
+    JOIN location location_data
+        ON location_data.location_id = t.location_id
+    JOIN room r
+        ON r.room_id = location_data.room_id
+    JOIN ticket_priority priority
+        ON priority.ticket_priority_id =
+           t.ticket_priority_id
+    JOIN ticket_status ticket_status
+        ON ticket_status.ticket_status_id =
+           t.ticket_status_id
+    JOIN problem_type
+        ON problem_type.problem_type_id =
+           problem.problem_type_id
+    WHERE assignment.technician_account_id = ?
+      AND assignment.unassigned_at IS NULL
+      AND LOWER(problem_status.status_name) <> 'resolved'
+    GROUP BY
+        t.ticket_id,
+        t.title,
+        t.date_created,
+        r.room_name,
+        requester.first_name,
+        requester.last_name,
+        priority.priority_name,
+        ticket_status.status_name
+    ORDER BY
+        FIELD(
+            UPPER(priority.priority_name),
+            'URGENT',
+            'HIGH',
+            'MEDIUM',
+            'LOW'
+        ),
+        t.updated_at DESC
+    """;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        if (connection == null) {
+            throw new SQLException(
+                "Database connection failed."
+            );
+        }
+
+        statement.setInt(1, technicianId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            while (result.next()) {
+                int ticketId =
+                    result.getInt("ticket_id");
+                
+                ticketCount++;
+
+                unresolvedProblemCount += result.getInt(
+                    "unresolved_problem_count"
+                );
+
+                if ("Urgent".equalsIgnoreCase(
+                    result.getString("priority_name")
+                )) {
+                    urgentTicketCount++;
+                }
+
+                TechnicianTicketRowPanel card =
+                    new TechnicianTicketRowPanel();
+
+                String meta =
+                    "#" + ticketId
+                    + " · "
+                    + result.getString("room_name")
+                    + " · "
+                    + result.getString(
+                        "requester_first_name"
+                    )
+                    + " "
+                    + result.getString(
+                        "requester_last_name"
+                    );
+
+                String assignedProblems =
+                    result.getString(
+                        "assigned_problems"
+                    );
+
+                card.setTicketData(
+                    ticketId,
+                    result.getString("title"),
+                    meta,
+                    assignedProblems,
+                    databaseNameToKey(
+                        result.getString("priority_name")
+                    ),
+                    databaseNameToKey(
+                        result.getString("status_name")
+                    ),
+                    "Assigned ticket"
+                );
+
+                card.setCursor(
+                    new java.awt.Cursor(
+                        java.awt.Cursor.HAND_CURSOR
+                    )
+                );
+
+                card.addMouseListener(
+                    new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mouseClicked(
+                                java.awt.event.MouseEvent event
+                        ) {
+                            UserSession.setSelectedTicketId(
+                                ticketId
+                            );
+
+                            java.awt.Window window =
+                                javax.swing.SwingUtilities
+                                    .getWindowAncestor(
+                                        TechnicianMyTicketPanel.this
+                                    );
+
+                            if (window instanceof MainFrame) {
+                                ((MainFrame) window).showPage(
+                                    "TECHNICIAN_UPDATE"
+                                );
+                            }
+                        }
+                    }
+                );
+
+                ticketRows.add(card);
+            }
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+
+        javax.swing.JOptionPane.showMessageDialog(
+            this,
+            "Could not load technician tickets: "
+            + e.getMessage(),
+            "Database Error",
+            javax.swing.JOptionPane.ERROR_MESSAGE
+        );
+    }
+    
+    lblTicketsNum.setText(String.valueOf(ticketCount));
+    lblProblemNum.setText(
+        String.valueOf(unresolvedProblemCount)
+    );
+    lblUrgentNum.setText(String.valueOf(urgentTicketCount));
+
+    jLabel1.setText(
+        ticketCount + " ticket"
+        + (ticketCount == 1 ? "" : "s")
+        + " with "
+        + unresolvedProblemCount
+        + " unresolved problem"
+        + (unresolvedProblemCount == 1 ? "" : "s")
+        + " assigned to you"
+    );
+
+    showTickets();
+}
     
     private void loadDemoTickets() {
         ticket1.setTicketData(
@@ -791,10 +1039,10 @@ public class TechnicianMyTicketPanel extends javax.swing.JPanel {
         showTickets();
         
         tglAllPriority.setBackground(
-                new java.awt.Color(255, 255, 255)
+                new java.awt.Color(18, 36, 59)
         );
         tglAllPriority.setForeground(
-                new java.awt.Color(18, 36, 59)
+                new java.awt.Color(255, 255, 255)
         );
         
         tglUrgent.setBackground(

@@ -5,9 +5,14 @@
 package resolvo.ui;
 
 import javax.swing.JButton;
+import resolvo.database.clsConnections;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JOptionPane;
 import java.sql.*;
 import java.util.List;
+import resolvo.database.UserSession;
+
+import resolvo.database.NotificationService;
 
 /**
  *
@@ -15,6 +20,321 @@ import java.util.List;
  */
 public class RequesterNewTicketPanel extends javax.swing.JPanel {
     private boolean loadingLocationChoices;
+    
+    private final java.util.List<
+            resolvo.ui.components.NewTicketProblemPanel
+        > problemPanels = new java.util.ArrayList<>();
+    
+    private String getSelectedPriority() {
+    if (rbLow.isSelected()) {
+        return "Low";
+    }
+
+    if (rbMedium.isSelected()) {
+        return "Medium";
+    }
+
+    if (rbHigh.isSelected()) {
+        return "High";
+    }
+
+    if (rbUrgent.isSelected()) {
+        return "Urgent";
+    }
+
+    return null;
+}
+
+private int findId(
+        Connection connection,
+        String table,
+        String idColumn,
+        String nameColumn,
+        String value
+) throws SQLException {
+
+    String sql = "SELECT " + idColumn
+            + " FROM " + table
+            + " WHERE " + nameColumn + " = ?";
+
+    try (PreparedStatement statement =
+            connection.prepareStatement(sql)) {
+
+        statement.setString(1, value);
+
+        try (ResultSet result = statement.executeQuery()) {
+            if (result.next()) {
+                return result.getInt(idColumn);
+            }
+        }
+    }
+
+    throw new SQLException("Missing database value: " + value);
+}
+
+private void configureProblemPanels() {
+    problemPanels.add(problem1);
+
+    btnAddProblem.addActionListener(
+        event -> addProblemPanel()
+    );
+
+    refreshProblemPanels();
+}
+
+private void addProblemPanel() {
+    resolvo.ui.components.NewTicketProblemPanel panel =
+        new resolvo.ui.components.NewTicketProblemPanel();
+
+    problemPanels.add(panel);
+
+    refreshProblemPanels();
+}
+
+private void removeProblemPanel(
+        resolvo.ui.components.NewTicketProblemPanel panel
+) {
+    if (problemPanels.size() <= 1) {
+        return;
+    }
+
+    problemPanels.remove(panel);
+
+    refreshProblemPanels();
+}
+
+private void refreshProblemPanels() {
+    pnlProblemsList.removeAll();
+
+    for (int index = 0; index < problemPanels.size(); index++) {
+        resolvo.ui.components.NewTicketProblemPanel panel =
+            problemPanels.get(index);
+
+        panel.setProblemNumber(index + 1);
+
+        panel.setRemoveVisibility(problemPanels.size() > 1);
+
+        panel.setRemoveAction(
+            event -> removeProblemPanel(panel)
+        );
+
+        java.awt.GridBagConstraints constraints =
+            new java.awt.GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = index;
+        constraints.fill =
+            java.awt.GridBagConstraints.HORIZONTAL;
+        constraints.anchor =
+            java.awt.GridBagConstraints.NORTHWEST;
+        constraints.weightx = 1.0;
+        constraints.insets =
+            new java.awt.Insets(0, 0, 16, 0);
+
+        pnlProblemsList.add(panel, constraints);
+    }
+
+    pnlProblemsList.revalidate();
+    pnlProblemsList.repaint();
+}
+
+private void submitTicket() {
+    int requesterAccountId = UserSession.getAccountId();
+    int locationId = getSelectedLocationId();
+
+    String title = txtTitle.getText().trim();
+    String description = txtDescription.getText().trim();
+    String priorityName = getSelectedPriority();
+
+    if (requesterAccountId == -1) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Your session has expired. Please sign in again."
+        );
+        return;
+    }
+
+    if (locationId == -1) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Please select a building, floor, and room."
+        );
+        return;
+    }
+
+    if (title.isEmpty()) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Please enter a ticket title."
+        );
+        return;
+    }
+
+    if (priorityName == null) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Please select a priority."
+        );
+        return;
+    }
+
+    for (resolvo.ui.components.NewTicketProblemPanel panel
+        : problemPanels) {
+
+    if (panel.getSelectedProblemTypeId() == -1) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Please select a problem category and "
+            + "problem type for every problem."
+        );
+        return;
+    }
+}
+
+    String ticketSql = """
+        INSERT INTO ticket (
+            requester_account_id,
+            location_id,
+            ticket_status_id,
+            ticket_priority_id,
+            title,
+            description,
+            date_created,
+            updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
+        """;
+
+    String problemSql = """
+        INSERT INTO ticket_problem (
+            ticket_id,
+            problem_type_id,
+            problem_status_id,
+            problem_description
+        )
+        VALUES (?, ?, ?, ?)
+        """;
+
+    try (Connection connection = openConnection()) {
+        connection.setAutoCommit(false);
+
+        try {
+            int ticketStatusId = findId(
+                connection,
+                "ticket_status",
+                "ticket_status_id",
+                "status_name",
+                "Open"
+            );
+
+            int ticketPriorityId = findId(
+                connection,
+                "ticket_priority",
+                "ticket_priority_id",
+                "priority_name",
+                priorityName
+            );
+
+            int problemStatusId = findId(
+                connection,
+                "problem_status",
+                "problem_status_id",
+                "status_name",
+                "Open"
+            );
+
+            int ticketId;
+
+            try (
+                PreparedStatement ticketStatement =
+                    connection.prepareStatement(
+                        ticketSql,
+                        Statement.RETURN_GENERATED_KEYS
+                    )
+            ) {
+                ticketStatement.setInt(1, requesterAccountId);
+                ticketStatement.setInt(2, locationId);
+                ticketStatement.setInt(3, ticketStatusId);
+                ticketStatement.setInt(4, ticketPriorityId);
+                ticketStatement.setString(5, title);
+                ticketStatement.setString(6, description);
+
+                ticketStatement.executeUpdate();
+
+                try (ResultSet keys =
+                        ticketStatement.getGeneratedKeys()) {
+
+                    if (!keys.next()) {
+                        throw new SQLException(
+                            "Could not get new ticket ID."
+                        );
+                    }
+
+                    ticketId = keys.getInt(1);
+                }
+            }
+
+            try (
+                PreparedStatement problemStatement =
+                    connection.prepareStatement(problemSql)
+            ) {
+                for (resolvo.ui.components.NewTicketProblemPanel panel
+                        : problemPanels) {
+
+                    problemStatement.setInt(1, ticketId);
+                    problemStatement.setInt(
+                        2,
+                        panel.getSelectedProblemTypeId()
+                    );
+                    problemStatement.setInt(3, problemStatusId);
+                    problemStatement.setString(
+                        4,
+                        panel.getProblemDetails()
+                    );
+
+                    problemStatement.addBatch();
+                }
+
+                problemStatement.executeBatch();
+            }
+
+            connection.commit();
+
+            NotificationService.notifyRole(
+                "Administrator",
+                ticketId,
+                "New ticket #" + ticketId
+                + " was submitted: " + title
+            );
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Ticket submitted successfully."
+            );
+
+            java.awt.Window window =
+                javax.swing.SwingUtilities.getWindowAncestor(this);
+
+            if (window instanceof MainFrame) {
+                ((MainFrame) window).showPage("REQUESTER_TICKETS");
+            }
+
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        }
+
+    } catch (SQLException e) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Could not submit ticket: " + e.getMessage(),
+            "Database Error",
+            JOptionPane.ERROR_MESSAGE
+        );
+
+        e.printStackTrace();
+    }
+}
 
     /**
      * Creates new form RequesterNewTicketPanel
@@ -25,7 +345,30 @@ public class RequesterNewTicketPanel extends javax.swing.JPanel {
         loadIconButton("/resolvo/assets/my_tickets.png", btnMyTickets,20);
         loadIconButton("/resolvo/assets/new_ticket_selected.png", btnNewTickets,20);
         loadIconButton("/resolvo/assets/add_problem.png", btnAddProblem,20);
+        
+        configureLocationDropdowns();
+        configureProblemPanels();
+        
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentShown(
+                java.awt.event.ComponentEvent event
+            ) {
+                refreshFooterProfile();
+            }
+        });
+        
+        btnSubmitTicket.addActionListener(e -> submitTicket());
     }
+    
+private void refreshFooterProfile() {
+    lblAvatar.setText(UserSession.getInitials());
+    lblUserName.setText(UserSession.getFullName());
+    lblRole.setText(UserSession.getRoleName());
+
+    lblAvatar.revalidate();
+    lblAvatar.repaint();
+}
     
     public void loadIconButton(String filePath, JButton button, int size){
         java.net.URL iconUrl = getClass().getResource(
@@ -88,7 +431,258 @@ public class RequesterNewTicketPanel extends javax.swing.JPanel {
         
         lblImage.setIcon(new javax.swing.ImageIcon(resized));
     }
+    
+    private static class ComboChoice {
+    private final int id;
+    private final String label;
 
+    public ComboChoice(int id, String label) {
+        this.id = id;
+        this.label = label;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    @Override
+    public String toString() {
+        return label;
+    }
+}
+
+private Connection openConnection() {
+    clsConnections database = new clsConnections();
+    return database.setConnection();
+}
+
+private void configureLocationDropdowns() {
+    cbBuilding.addActionListener(e -> {
+        if (!loadingLocationChoices) {
+            loadFloors();
+        }
+    });
+
+    cbFloor.addActionListener(e -> {
+        if (!loadingLocationChoices) {
+            loadRooms();
+        }
+    });
+
+    loadBuildings();
+}
+
+private void setBuildingPlaceholder() {
+    cbBuilding.setModel(new DefaultComboBoxModel<>());
+    cbBuilding.addItem(new ComboChoice(-1, "Select building"));
+}
+
+private void setFloorPlaceholder() {
+    cbFloor.setModel(new DefaultComboBoxModel<>());
+    cbFloor.addItem(new ComboChoice(-1, "Select floor"));
+}
+
+private void setRoomPlaceholder() {
+    cbRoom.setModel(new DefaultComboBoxModel<>());
+    cbRoom.addItem(new ComboChoice(-1, "Select room"));
+}
+
+private int selectedId(javax.swing.JComboBox comboBox) {
+    Object selected = comboBox.getSelectedItem();
+
+    if (selected instanceof ComboChoice) {
+        return ((ComboChoice) selected).getId();
+    }
+
+    return -1;
+}
+
+private void loadBuildings() {
+    loadingLocationChoices = true;
+
+    setBuildingPlaceholder();
+    setFloorPlaceholder();
+    setRoomPlaceholder();
+
+    String sql =
+        "SELECT b.building_id, " +
+        "CONCAT(c.campus_name, ' - ', b.building_name) AS building_label " +
+        "FROM building b " +
+        "JOIN campus c ON b.campus_id = c.campus_id " +
+        "JOIN location l ON l.building_id = b.building_id " +
+        "WHERE l.is_active = 1 " +
+        "GROUP BY b.building_id, c.campus_name, b.building_name " +
+        "ORDER BY c.campus_name, b.building_name";
+
+    try (Connection connection = openConnection();
+         PreparedStatement statement = connection.prepareStatement(sql);
+         ResultSet result = statement.executeQuery()) {
+
+        while (result.next()) {
+            cbBuilding.addItem(new ComboChoice(
+                result.getInt("building_id"),
+                result.getString("building_label")
+            ));
+        }
+
+    } catch (SQLException ex) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Could not load buildings: " + ex.getMessage(),
+            "Database Error",
+            JOptionPane.ERROR_MESSAGE
+        );
+    } finally {
+        loadingLocationChoices = false;
+    }
+}
+
+private void loadFloors() {
+    loadingLocationChoices = true;
+
+    setFloorPlaceholder();
+    setRoomPlaceholder();
+
+    int buildingId = selectedId(cbBuilding);
+
+    if (buildingId == -1) {
+        loadingLocationChoices = false;
+        return;
+    }
+
+    String sql =
+        "SELECT DISTINCT f.floor_id, f.floor_name " +
+        "FROM location l " +
+        "JOIN floor f ON l.floor_id = f.floor_id " +
+        "WHERE l.building_id = ? " +
+        "AND l.is_active = 1 " +
+        "ORDER BY CASE f.floor_name " +
+        "WHEN 'Ground Floor' THEN 0 " +
+        "WHEN 'First Floor' THEN 1 " +
+        "WHEN 'Second Floor' THEN 2 " +
+        "WHEN 'Third Floor' THEN 3 " +
+        "WHEN 'Fourth Floor' THEN 4 " +
+        "WHEN 'Fifth Floor' THEN 5 " +
+        "WHEN 'Sixth Floor' THEN 6 " +
+        "WHEN 'Seventh Floor' THEN 7 " +
+        "ELSE 99 END";
+
+    try (Connection connection = openConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        statement.setInt(1, buildingId);
+
+        try (ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                cbFloor.addItem(new ComboChoice(
+                    result.getInt("floor_id"),
+                    result.getString("floor_name")
+                ));
+            }
+        }
+
+    } catch (SQLException ex) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Could not load floors: " + ex.getMessage(),
+            "Database Error",
+            JOptionPane.ERROR_MESSAGE
+        );
+    } finally {
+        loadingLocationChoices = false;
+    }
+}
+
+private void loadRooms() {
+    loadingLocationChoices = true;
+
+    setRoomPlaceholder();
+
+    int buildingId = selectedId(cbBuilding);
+    int floorId = selectedId(cbFloor);
+
+    if (buildingId == -1 || floorId == -1) {
+        loadingLocationChoices = false;
+        return;
+    }
+
+    String sql =
+        "SELECT r.room_id, r.room_name " +
+        "FROM location l " +
+        "JOIN room r ON l.room_id = r.room_id " +
+        "WHERE l.building_id = ? " +
+        "AND l.floor_id = ? " +
+        "AND l.is_active = 1 " +
+        "ORDER BY r.room_name";
+
+    try (Connection connection = openConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        statement.setInt(1, buildingId);
+        statement.setInt(2, floorId);
+
+        try (ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                cbRoom.addItem(new ComboChoice(
+                    result.getInt("room_id"),
+                    result.getString("room_name")
+                ));
+            }
+        }
+
+    } catch (SQLException ex) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Could not load rooms: " + ex.getMessage(),
+            "Database Error",
+            JOptionPane.ERROR_MESSAGE
+        );
+    } finally {
+        loadingLocationChoices = false;
+    }
+}
+
+private int getSelectedLocationId() {
+    int buildingId = selectedId(cbBuilding);
+    int floorId = selectedId(cbFloor);
+    int roomId = selectedId(cbRoom);
+
+    if (buildingId == -1 || floorId == -1 || roomId == -1) {
+        return -1;
+    }
+
+    String sql =
+        "SELECT location_id " +
+        "FROM location " +
+        "WHERE building_id = ? " +
+        "AND floor_id = ? " +
+        "AND room_id = ? " +
+        "AND is_active = 1";
+
+    try (Connection connection = openConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+
+        statement.setInt(1, buildingId);
+        statement.setInt(2, floorId);
+        statement.setInt(3, roomId);
+
+        try (ResultSet result = statement.executeQuery()) {
+            if (result.next()) {
+                return result.getInt("location_id");
+            }
+        }
+
+    } catch (SQLException ex) {
+        JOptionPane.showMessageDialog(
+            this,
+            "Could not find the selected location: " + ex.getMessage(),
+            "Database Error",
+            JOptionPane.ERROR_MESSAGE
+        );
+    }
+
+    return -1;
+}
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always

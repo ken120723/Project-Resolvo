@@ -4,8 +4,32 @@
  */
 package resolvo.ui;
 
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import javax.swing.JButton;
 import resolvo.ui.components.TechnicianTicketRowPanel;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Timestamp;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import resolvo.database.UserSession;
+import resolvo.database.clsConnections;
+import resolvo.ui.components.TechnicianHistoryRowPanel;
+
+import resolvo.database.UserSession;
 
 /**
  *
@@ -22,15 +46,439 @@ public class TechnicianHistoryPanel extends javax.swing.JPanel {
     private String selectedStatusFilter = "ALL";
     private String selectedPriorityFilter = "ALL";
     
+    private boolean historyLoaded = false;
+    
     public TechnicianHistoryPanel() {
         initComponents();
         loadLogo();
         loadIconButton("/resolvo/assets/my_tickets.png", btnMyTickets, 20);
         loadIconButton("/resolvo/assets/history_selected.png", btnHistory, 20);
         
+        tglAllHistory.setSelected(true);
+
+        tglAllHistory.addActionListener(e -> setHistoryFilter("ALL"));
+        tglResolvedHistory.addActionListener(e -> setHistoryFilter("RESOLVED"));
+        tglReassignedHistory.addActionListener(e -> setHistoryFilter("REASSIGNED"));
+
+        txtSearchHistory.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                loadHistory();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                loadHistory();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                loadHistory();
+            }
+        });
+        
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                refreshFooterProfile();
+                loadHistory();
+                loadStatistics();
+            }
+        });
     }
     
-    
+private void refreshFooterProfile() {
+    lblAvatar.setText(UserSession.getInitials());
+    lblUserName.setText(UserSession.getFullName());
+    lblRole.setText(UserSession.getRoleName());
+
+    lblAvatar.revalidate();
+    lblAvatar.repaint();
+}
+
+private Connection openConnection() {
+    return new clsConnections().setConnection();
+}
+
+private void setHistoryFilter(String filter) {
+    selectedStatusFilter = filter;
+
+    styleHistoryFilter(tglAllHistory, "ALL".equals(filter));
+    styleHistoryFilter(tglResolvedHistory, "RESOLVED".equals(filter));
+    styleHistoryFilter(tglReassignedHistory, "REASSIGNED".equals(filter));
+
+    loadHistory();
+}
+
+private void styleHistoryFilter(
+        javax.swing.JToggleButton button,
+        boolean selected
+) {
+    button.setBackground(selected
+            ? new Color(18, 36, 59)
+            : Color.WHITE);
+
+    button.setForeground(selected
+            ? Color.WHITE
+            : new Color(18, 36, 59));
+}
+
+private void loadHistory() {
+    int technicianId = UserSession.getAccountId();
+
+    if (technicianId == -1) {
+        return;
+    }
+
+    clearHistoryTable();
+
+    Connection connection = openConnection();
+
+    if (connection == null) {
+        showEmptyHistoryMessage("Database connection unavailable.");
+        return;
+    }
+
+    String searchText = txtSearchHistory.getText().trim();
+
+    StringBuilder sql = new StringBuilder("""
+        SELECT
+            assignment.ticket_assignment_id,
+            ticket.ticket_id,
+            ticket.title,
+            problem_type.problem_name,
+            category.category_name,
+            problem.problem_description,
+            building.building_name,
+            floor.floor_name,
+            room.room_name,
+            assignment.assigned_at,
+            assignment.unassigned_at,
+            problem.resolved_at,
+            problem_status.status_name AS problem_status,
+            CASE
+                WHEN assignment.unassigned_at IS NOT NULL
+                    THEN 'Reassigned'
+                ELSE problem_status.status_name
+            END AS history_status
+        FROM ticket_assignment assignment
+        JOIN ticket_problem problem
+            ON problem.ticket_problem_id =
+               assignment.ticket_problem_id
+        JOIN ticket
+            ON ticket.ticket_id = problem.ticket_id
+        JOIN problem_type
+            ON problem_type.problem_type_id =
+               problem.problem_type_id
+        JOIN problem_category category
+            ON category.problem_category_id =
+               problem_type.problem_category_id
+        JOIN problem_status
+            ON problem_status.problem_status_id =
+               problem.problem_status_id
+        JOIN location
+            ON location.location_id = ticket.location_id
+        JOIN building
+            ON building.building_id = location.building_id
+        JOIN floor
+            ON floor.floor_id = location.floor_id
+        JOIN room
+            ON room.room_id = location.room_id
+        WHERE assignment.technician_account_id = ?
+        """);
+
+    if ("RESOLVED".equals(selectedStatusFilter)) {
+        sql.append("""
+            AND LOWER(problem_status.status_name) = 'resolved'
+            AND assignment.unassigned_at IS NULL
+            """);
+    } else if ("REASSIGNED".equals(selectedStatusFilter)) {
+        sql.append("""
+            AND assignment.unassigned_at IS NOT NULL
+            """);
+    }
+
+    if (!searchText.isEmpty()) {
+        sql.append("""
+            AND (
+                ticket.title LIKE ?
+                OR problem_type.problem_name LIKE ?
+                OR building.building_name LIKE ?
+                OR floor.floor_name LIKE ?
+                OR room.room_name LIKE ?
+            )
+            """);
+    }
+
+    sql.append("""
+        ORDER BY COALESCE(
+            problem.resolved_at,
+            assignment.unassigned_at,
+            assignment.assigned_at
+        ) DESC
+        """);
+
+    int row = 1;
+    boolean hasRows = false;
+
+    try (
+        Connection con = connection;
+        PreparedStatement statement = con.prepareStatement(sql.toString())
+    ) {
+        int parameter = 1;
+        statement.setInt(parameter++, technicianId);
+
+        if (!searchText.isEmpty()) {
+            String keyword = "%" + searchText + "%";
+
+            statement.setString(parameter++, keyword);
+            statement.setString(parameter++, keyword);
+            statement.setString(parameter++, keyword);
+            statement.setString(parameter++, keyword);
+            statement.setString(parameter++, keyword);
+        }
+
+        try (ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                hasRows = true;
+
+                TechnicianHistoryRowPanel historyRow =
+                        new TechnicianHistoryRowPanel();
+
+                Timestamp assignedAt =
+                        result.getTimestamp("assigned_at");
+
+                Timestamp resolvedAt =
+                        result.getTimestamp("resolved_at");
+
+                historyRow.setHistoryData(
+                        result.getString("problem_name"),
+                        result.getString("category_name"),
+                        result.getString("problem_description"),
+                        result.getString("title"),
+                        result.getInt("ticket_id"),
+                        result.getString("room_name"),
+                        result.getString("building_name")
+                                + " · "
+                                + result.getString("floor_name"),
+                        formatDateTime(assignedAt),
+                        resolvedAt == null
+                                ? "—"
+                                : formatDateTime(resolvedAt),
+                        formatDuration(assignedAt, resolvedAt),
+                        result.getString("history_status")
+                );
+
+                addHistoryRow(historyRow, row++);
+            }
+        }
+
+        if (!hasRows) {
+            showEmptyHistoryMessage(
+                    "No technician history matches this filter."
+            );
+        }
+
+        historyLoaded = true;
+    } catch (Exception error) {
+        error.printStackTrace();
+        showEmptyHistoryMessage("Unable to load technician history.");
+    }
+
+    pnlHistoryTableCard.revalidate();
+    pnlHistoryTableCard.repaint();
+}
+
+private void clearHistoryTable() {
+    pnlHistoryTableCard.removeAll();
+    pnlHistoryTableCard.setLayout(new GridBagLayout());
+
+    GridBagConstraints headerConstraints =
+            new GridBagConstraints();
+
+    headerConstraints.gridx = 0;
+    headerConstraints.gridy = 0;
+    headerConstraints.fill = GridBagConstraints.HORIZONTAL;
+    headerConstraints.anchor = GridBagConstraints.NORTHWEST;
+    headerConstraints.weightx = 1.0;
+
+    pnlHistoryTableCard.add(pnlTableHeader, headerConstraints);
+}
+
+private void addHistoryRow(
+        TechnicianHistoryRowPanel rowPanel,
+        int row
+) {
+    GridBagConstraints constraints =
+            new GridBagConstraints();
+
+    constraints.gridx = 0;
+    constraints.gridy = row;
+    constraints.fill = GridBagConstraints.HORIZONTAL;
+    constraints.anchor = GridBagConstraints.NORTHWEST;
+    constraints.weightx = 1.0;
+
+    pnlHistoryTableCard.add(rowPanel, constraints);
+}
+
+private void showEmptyHistoryMessage(String message) {
+    JLabel emptyLabel = new JLabel(message);
+    emptyLabel.setFont(new java.awt.Font("Segoe UI", 0, 15));
+    emptyLabel.setForeground(new Color(100, 116, 139));
+    emptyLabel.setBorder(
+            javax.swing.BorderFactory.createEmptyBorder(
+                    28, 28, 28, 28
+            )
+    );
+
+    GridBagConstraints constraints =
+            new GridBagConstraints();
+
+    constraints.gridx = 0;
+    constraints.gridy = 1;
+    constraints.fill = GridBagConstraints.HORIZONTAL;
+    constraints.anchor = GridBagConstraints.NORTHWEST;
+    constraints.weightx = 1.0;
+
+    pnlHistoryTableCard.add(emptyLabel, constraints);
+}
+
+private void loadStatistics() {
+    int technicianId = UserSession.getAccountId();
+
+    if (technicianId == -1) {
+        return;
+    }
+
+    String sql = """
+        SELECT
+            COUNT(DISTINCT CASE
+                WHEN LOWER(problem_status.status_name) = 'resolved'
+                 AND problem.resolved_at >=
+                     DATE_FORMAT(CURDATE(), '%Y-%m-01')
+                 AND assignment.unassigned_at IS NULL
+                THEN problem.ticket_problem_id
+            END) AS resolved_this_month,
+
+            COUNT(DISTINCT CASE
+                WHEN assignment.assigned_at >=
+                     DATE_FORMAT(CURDATE(), '%Y-%m-01')
+                THEN ticket.ticket_id
+            END) AS tickets_worked_this_month,
+
+            AVG(CASE
+                WHEN LOWER(problem_status.status_name) = 'resolved'
+                 AND problem.resolved_at IS NOT NULL
+                 AND assignment.unassigned_at IS NULL
+                THEN TIMESTAMPDIFF(
+                    MINUTE,
+                    assignment.assigned_at,
+                    problem.resolved_at
+                )
+            END) AS average_minutes
+        FROM ticket_assignment assignment
+        JOIN ticket_problem problem
+            ON problem.ticket_problem_id =
+               assignment.ticket_problem_id
+        JOIN ticket
+            ON ticket.ticket_id = problem.ticket_id
+        JOIN problem_status
+            ON problem_status.problem_status_id =
+               problem.problem_status_id
+        WHERE assignment.technician_account_id = ?
+        """;
+
+    Connection connection = openConnection();
+
+    if (connection == null) {
+        return;
+    }
+
+    try (
+        Connection con = connection;
+        PreparedStatement statement = con.prepareStatement(sql)
+    ) {
+        statement.setInt(1, technicianId);
+
+        try (ResultSet result = statement.executeQuery()) {
+            if (result.next()) {
+                lblTicketsNum.setText(
+                        String.valueOf(
+                                result.getInt(
+                                        "resolved_this_month"
+                                )
+                        )
+                );
+
+                lblTicketsNum1.setText(
+                        String.valueOf(
+                                result.getInt(
+                                        "tickets_worked_this_month"
+                                )
+                        )
+                );
+
+                long averageMinutes =
+                        result.getLong("average_minutes");
+
+                if (result.wasNull()) {
+                    lblTicketsNum2.setText("—");
+                } else {
+                    lblTicketsNum2.setText(
+                            formatMinutes(averageMinutes)
+                    );
+                }
+            }
+        }
+    } catch (Exception error) {
+        error.printStackTrace();
+    }
+}
+
+private String formatDateTime(Timestamp value) {
+    if (value == null) {
+        return "—";
+    }
+
+    java.text.SimpleDateFormat formatter =
+            new java.text.SimpleDateFormat(
+                    "dd MMM yyyy, hh:mm a"
+            );
+
+    return formatter.format(value);
+}
+
+private String formatDuration(
+        Timestamp assignedAt,
+        Timestamp resolvedAt
+) {
+    if (assignedAt == null || resolvedAt == null) {
+        return "Not resolved";
+    }
+
+    long minutes = Math.max(
+            0,
+            (resolvedAt.getTime() - assignedAt.getTime())
+                    / 60000L
+    );
+
+    return formatMinutes(minutes);
+}
+
+private String formatMinutes(long minutes) {
+    long hours = minutes / 60;
+    long remainingMinutes = minutes % 60;
+
+    if (hours == 0) {
+        return remainingMinutes + " min";
+    }
+
+    if (remainingMinutes == 0) {
+        return hours + " h";
+    }
+
+    return hours + " h " + remainingMinutes + " min";
+}
     
     public void loadIconButton(String filePath, JButton button, int size){
         java.net.URL iconUrl = getClass().getResource(

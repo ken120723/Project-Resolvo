@@ -8,11 +8,29 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import resolvo.ui.components.TechnicianTicketRowPanel;
 
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import resolvo.database.UserSession;
+import resolvo.database.clsConnections;
+import resolvo.ui.components.TechnicianProblemUpdatePanel;
+import resolvo.ui.components.TechnicianProblemOverviewRowPanel;
+
+import resolvo.database.NotificationService;
+
 /**
  *
  * @author Ken
  */
 public class TechnicianUpdateTicketPanel extends javax.swing.JPanel {
+    
+    private final List<TechnicianProblemUpdatePanel>
+            updateProblemPanels = new ArrayList<>();
 
     /**
      * Creates new form RequesterNewTicketPanel
@@ -35,36 +53,1029 @@ public class TechnicianUpdateTicketPanel extends javax.swing.JPanel {
         loadIcon("/resolvo/assets/history_dot.png", historyDot1, 12);
         loadIcon("/resolvo/assets/history_dot.png", historyDot2, 12);
         
-        loadDemoProblems();
+        btnSaveUpdate.addActionListener(e -> saveProblemUpdates());
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                refreshFooterProfile();
+                loadSelectedTicket();
+            }
+        });
+    }
+    
+private Connection openConnection() {
+    return new clsConnections().setConnection();
+}
+
+private void loadSelectedTicket() {
+    int ticketId = UserSession.getSelectedTicketId();
+    int technicianId = UserSession.getAccountId();
+
+    if (ticketId == -1 || technicianId == -1) {
+        return;
+    }
+
+    String sql = """
+        SELECT
+            t.title,
+            t.description,
+            t.date_created,
+            ts.status_name,
+            priority.priority_name,
+            requester.first_name,
+            requester.last_name,
+            department.department_name,
+            building.building_name,
+            floor.floor_name,
+            room.room_name
+        FROM ticket t
+        JOIN ticket_status ts
+            ON ts.ticket_status_id =
+               t.ticket_status_id
+        JOIN ticket_priority priority
+            ON priority.ticket_priority_id =
+               t.ticket_priority_id
+        JOIN account requester
+            ON requester.account_id =
+               t.requester_account_id
+        JOIN department
+            ON department.department_id =
+               requester.department_id
+        JOIN location
+            ON location.location_id = t.location_id
+        JOIN building
+            ON building.building_id =
+               location.building_id
+        JOIN floor
+            ON floor.floor_id =
+               location.floor_id
+        JOIN room
+            ON room.room_id =
+               location.room_id
+        WHERE t.ticket_id = ?
+          AND EXISTS (
+              SELECT 1
+              FROM ticket_assignment assignment
+              JOIN ticket_problem problem
+                  ON problem.ticket_problem_id =
+                     assignment.ticket_problem_id
+              JOIN problem_status problem_status
+                  ON problem_status.problem_status_id =
+                     problem.problem_status_id
+              WHERE problem.ticket_id = t.ticket_id
+                AND assignment.technician_account_id = ?
+                AND assignment.unassigned_at IS NULL
+                AND LOWER(problem_status.status_name) <> 'resolved'
+          )
+        """;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setInt(1, ticketId);
+        statement.setInt(2, technicianId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            if (!result.next()) {
+                return;
+            }
+
+            jLabel1.setText(
+                result.getString("title")
+            );
+
+            jTextArea1.setText(
+                result.getString("description")
+            );
+
+            ticketStatusBadge.setText(
+                result.getString("status_name")
+            );
+
+            priorityBadge.setText(
+                result.getString("priority_name")
+                + " Priority"
+            );
+
+            lblName.setText(
+                result.getString("first_name")
+                + " "
+                + result.getString("last_name")
+            );
+
+            lblDepartment.setText(
+                result.getString("department_name")
+            );
+
+            lblName1.setText(
+                result.getString("room_name")
+            );
+
+            lblBuilding.setText(
+                result.getString("building_name")
+            );
+
+            lblFloor.setText(
+                result.getString("floor_name")
+            );
+
+            java.text.SimpleDateFormat format =
+                new java.text.SimpleDateFormat(
+                    "dd MMM, yyyy · hh:mm a"
+                );
+
+            lblName2.setText(
+                format.format(
+                    result.getTimestamp("date_created")
+                )
+            );
+        }
+
+        loadAllProblems(
+            connection,
+            ticketId,
+            technicianId
+        );
+
+        loadMyProblemUpdates(
+            connection,
+            ticketId,
+            technicianId
+        );
         
-        problemUpdate2.setPanelData(
-                "Keyboard keys not responding",
-                "Hardware"
+        loadTicketHistory(
+            connection,
+            ticketId,
+            technicianId
+        );
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+
+        javax.swing.JOptionPane.showMessageDialog(
+            this,
+            "Could not load ticket: "
+            + e.getMessage(),
+            "Database Error",
+            javax.swing.JOptionPane.ERROR_MESSAGE
         );
     }
-    
-    
-    private void loadDemoProblems() {
+}
 
-        problem1.isProblemAssigned(true);
-        problem2.setProblemData(
-            "Keyboard keys not responding",
-            "Hardware",
-            "Seanne Adrian",
-            "Open",
-            ""
-        );
-        problem2.isProblemAssigned(true);
+private void loadAllProblems(
+        Connection connection,
+        int ticketId,
+        int technicianId
+) throws SQLException {
 
-        problem3.setProblemData(
-            "Monitor flickers",
-            "Hardware",
-            "Dondex Mayono",
-            "Resolved",
-            "Resolved 19 Oct, 11:05 AM"
-        );
-        problem3.isProblemAssigned(false);
+    pnlAllProblemsList.removeAll();
+
+    String sql = """
+        SELECT
+            problem.ticket_problem_id,
+            problem_type.problem_name,
+            category.category_name,
+            problem_status.status_name,
+            problem.problem_description,
+            technician.account_id AS technician_id,
+            technician.first_name,
+            technician.last_name
+        FROM ticket_problem problem
+        JOIN problem_type
+            ON problem_type.problem_type_id =
+               problem.problem_type_id
+        JOIN problem_category category
+            ON category.problem_category_id =
+               problem_type.problem_category_id
+        JOIN problem_status
+            ON problem_status.problem_status_id =
+               problem.problem_status_id
+        LEFT JOIN ticket_assignment assignment
+            ON assignment.ticket_problem_id =
+               problem.ticket_problem_id
+           AND assignment.unassigned_at IS NULL
+        LEFT JOIN account technician
+            ON technician.account_id =
+               assignment.technician_account_id
+        WHERE problem.ticket_id = ?
+        ORDER BY problem.ticket_problem_id
+        """;
+
+    int row = 0;
+
+    try (
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setInt(1, ticketId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            while (result.next()) {
+                TechnicianProblemOverviewRowPanel panel =
+                    new TechnicianProblemOverviewRowPanel();
+
+                String technicianName =
+                    result.getString("first_name");
+
+                if (technicianName == null) {
+                    technicianName = "Not assigned yet";
+                } else {
+                    technicianName += " "
+                        + result.getString("last_name");
+                }
+
+                panel.setProblemData(
+                    result.getString("problem_name"),
+                    result.getString("category_name"),
+                    technicianName,
+                    displayStatus(
+                        result.getString("status_name")
+                    ),
+                    safeText(
+                        result.getString(
+                            "problem_description"
+                        )
+                    )
+                );
+
+                panel.isProblemAssigned(
+                    result.getInt("technician_id")
+                    == technicianId
+                );
+
+                java.awt.GridBagConstraints constraints =
+                    new java.awt.GridBagConstraints();
+
+                constraints.gridx = 0;
+                constraints.gridy = row++;
+                constraints.fill =
+                    java.awt.GridBagConstraints.HORIZONTAL;
+                constraints.weightx = 1.0;
+                constraints.insets =
+                    new java.awt.Insets(0, 0, 12, 0);
+
+                pnlAllProblemsList.add(
+                    panel,
+                    constraints
+                );
+            }
+        }
     }
+
+    pnlAllProblemsList.revalidate();
+    pnlAllProblemsList.repaint();
+}
+
+private void loadMyProblemUpdates(
+        Connection connection,
+        int ticketId,
+        int technicianId
+) throws SQLException {
+
+    pnlProblemUpdatesList.removeAll();
+    updateProblemPanels.clear();
+
+    String sql = """
+        SELECT
+            problem.ticket_problem_id,
+            problem_type.problem_name,
+            category.category_name,
+            problem_status.status_name
+        FROM ticket_assignment assignment
+        JOIN ticket_problem problem
+            ON problem.ticket_problem_id =
+               assignment.ticket_problem_id
+        JOIN problem_type
+            ON problem_type.problem_type_id =
+               problem.problem_type_id
+        JOIN problem_category category
+            ON category.problem_category_id =
+               problem_type.problem_category_id
+        JOIN problem_status
+            ON problem_status.problem_status_id =
+               problem.problem_status_id
+        WHERE problem.ticket_id = ?
+          AND assignment.technician_account_id = ?
+          AND assignment.unassigned_at IS NULL
+          AND LOWER(problem_status.status_name) <> 'resolved'
+        ORDER BY problem.ticket_problem_id
+        """;
+
+    int row = 0;
+
+    try (
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setInt(1, ticketId);
+        statement.setInt(2, technicianId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            while (result.next()) {
+                TechnicianProblemUpdatePanel panel =
+                    new TechnicianProblemUpdatePanel();
+
+                panel.setDatabaseData(
+                    result.getInt("ticket_problem_id"),
+                    result.getString("problem_name"),
+                    result.getString("category_name"),
+                    result.getString("status_name"),
+                    ""
+                );
+
+                java.awt.GridBagConstraints constraints =
+                    new java.awt.GridBagConstraints();
+
+                constraints.gridx = 0;
+                constraints.gridy = row++;
+                constraints.fill =
+                    java.awt.GridBagConstraints.HORIZONTAL;
+                constraints.weightx = 1.0;
+                constraints.insets =
+                    new java.awt.Insets(0, 0, 16, 0);
+
+                pnlProblemUpdatesList.add(
+                    panel,
+                    constraints
+                );
+
+                updateProblemPanels.add(panel);
+            }
+        }
+    }
+    
+    int editableProblemCount = updateProblemPanels.size();
+    
+    Ownership.setText(
+        editableProblemCount == 0
+            ? "No active problems assigned to you"
+            : editableProblemCount + " active problem"
+              + (editableProblemCount == 1 ? "" : "s")
+              + " assigned to you"
+    );
+    
+    btnSaveUpdate.setEnabled(editableProblemCount > 0);
+
+    pnlProblemUpdatesList.revalidate();
+    pnlProblemUpdatesList.repaint();
+}
+
+private void loadTicketHistory(
+        Connection connection,
+        int ticketId,
+        int technicianId
+) throws SQLException {
+
+    pnlHistoryList.removeAll();
+
+    String sql = """
+        SELECT
+            t.date_created AS event_at,
+            'Ticket created' AS event_title,
+            CONCAT(
+                'Created by ',
+                requester.first_name,
+                ' ',
+                requester.last_name
+            ) AS event_details
+        FROM ticket t
+        JOIN account requester
+            ON requester.account_id =
+               t.requester_account_id
+        WHERE t.ticket_id = ?
+
+        UNION ALL
+
+        SELECT
+            assignment.assigned_at AS event_at,
+            CONCAT(
+                'You were assigned: ',
+                problem_type.problem_name
+            ) AS event_title,
+            CONCAT(
+                'Assigned by ',
+                COALESCE(
+                    CONCAT(
+                        assigned_by.first_name,
+                        ' ',
+                        assigned_by.last_name
+                    ),
+                    'an administrator'
+                )
+            ) AS event_details
+        FROM ticket_assignment assignment
+        JOIN ticket_problem problem
+            ON problem.ticket_problem_id =
+               assignment.ticket_problem_id
+        JOIN problem_type
+            ON problem_type.problem_type_id =
+               problem.problem_type_id
+        LEFT JOIN account assigned_by
+            ON assigned_by.account_id =
+               assignment.assigned_by_account_id
+        WHERE problem.ticket_id = ?
+          AND assignment.technician_account_id = ?
+
+        UNION ALL
+
+        SELECT
+            assignment.unassigned_at AS event_at,
+            CONCAT(
+                'You were unassigned: ',
+                problem_type.problem_name
+            ) AS event_title,
+            'This problem was reassigned by an administrator.'
+                AS event_details
+        FROM ticket_assignment assignment
+        JOIN ticket_problem problem
+            ON problem.ticket_problem_id =
+               assignment.ticket_problem_id
+        JOIN problem_type
+            ON problem_type.problem_type_id =
+               problem.problem_type_id
+        WHERE problem.ticket_id = ?
+          AND assignment.technician_account_id = ?
+          AND assignment.unassigned_at IS NOT NULL
+
+        UNION ALL
+
+        SELECT
+            history.changed_at AS event_at,
+            CONCAT(
+                COALESCE(
+                    CONCAT(
+                        changed_by.first_name,
+                        ' ',
+                        changed_by.last_name
+                    ),
+                    'System'
+                ),
+                ' changed ticket status to ',
+                new_status.status_name
+            ) AS event_title,
+            COALESCE(
+                history.resolution_note,
+                'No additional note.'
+            ) AS event_details
+        FROM ticket_history history
+        JOIN ticket_status new_status
+            ON new_status.ticket_status_id =
+               history.new_ticket_status_id
+        LEFT JOIN account changed_by
+            ON changed_by.account_id =
+               history.changed_by_account_id
+        WHERE history.ticket_id = ?
+
+        ORDER BY event_at DESC
+        """;
+
+    int row = 0;
+
+    try (
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setInt(1, ticketId);
+        statement.setInt(2, ticketId);
+        statement.setInt(3, technicianId);
+        statement.setInt(4, ticketId);
+        statement.setInt(5, technicianId);
+        statement.setInt(6, ticketId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            while (result.next()) {
+                java.awt.GridBagConstraints constraints =
+                    new java.awt.GridBagConstraints();
+
+                constraints.gridx = 0;
+                constraints.gridy = row++;
+                constraints.fill =
+                    java.awt.GridBagConstraints.HORIZONTAL;
+                constraints.weightx = 1.0;
+                constraints.insets =
+                    new java.awt.Insets(0, 0, 16, 0);
+
+                pnlHistoryList.add(
+                    createTicketHistoryRow(
+                        result.getString("event_title"),
+                        result.getString("event_details"),
+                        result.getTimestamp("event_at")
+                    ),
+                    constraints
+                );
+            }
+        }
+    }
+
+    if (row == 0) {
+        javax.swing.JLabel empty =
+            new javax.swing.JLabel(
+                "No history has been recorded yet."
+            );
+
+        empty.setForeground(
+            new java.awt.Color(100, 116, 139)
+        );
+
+        pnlHistoryList.add(empty);
+    }
+
+    pnlHistoryList.revalidate();
+    pnlHistoryList.repaint();
+}
+
+private javax.swing.JPanel createTicketHistoryRow(
+        String title,
+        String details,
+        java.sql.Timestamp eventAt
+) {
+    javax.swing.JPanel row =
+        new javax.swing.JPanel(
+            new java.awt.GridBagLayout()
+        );
+
+    row.setBackground(java.awt.Color.white);
+
+    javax.swing.JLabel dot =
+        new javax.swing.JLabel("•");
+
+    dot.setFont(
+        new java.awt.Font(
+            "Segoe UI",
+            java.awt.Font.BOLD,
+            24
+        )
+    );
+
+    dot.setForeground(
+        new java.awt.Color(17, 124, 128)
+    );
+
+    javax.swing.JPanel text =
+        new javax.swing.JPanel();
+
+    text.setBackground(java.awt.Color.white);
+
+    text.setLayout(
+        new javax.swing.BoxLayout(
+            text,
+            javax.swing.BoxLayout.Y_AXIS
+        )
+    );
+
+    javax.swing.JLabel titleLabel =
+        new javax.swing.JLabel(title);
+
+    titleLabel.setFont(
+        new java.awt.Font(
+            "Segoe UI Semibold",
+            java.awt.Font.PLAIN,
+            16
+        )
+    );
+
+    titleLabel.setForeground(
+        new java.awt.Color(18, 36, 59)
+    );
+
+    javax.swing.JLabel detailsLabel =
+        new javax.swing.JLabel(details);
+
+    detailsLabel.setFont(
+        new java.awt.Font(
+            "Segoe UI",
+            java.awt.Font.PLAIN,
+            14
+        )
+    );
+
+    detailsLabel.setForeground(
+        new java.awt.Color(100, 116, 139)
+    );
+
+    javax.swing.JLabel dateLabel =
+        new javax.swing.JLabel(
+            new java.text.SimpleDateFormat(
+                "dd MMM, yyyy · hh:mm a"
+            ).format(eventAt)
+        );
+
+    dateLabel.setFont(
+        new java.awt.Font(
+            "Segoe UI",
+            java.awt.Font.PLAIN,
+            14
+        )
+    );
+
+    dateLabel.setForeground(
+        new java.awt.Color(100, 116, 139)
+    );
+
+    text.add(titleLabel);
+    text.add(detailsLabel);
+    text.add(dateLabel);
+
+    java.awt.GridBagConstraints constraints =
+        new java.awt.GridBagConstraints();
+
+    constraints.gridx = 0;
+    constraints.gridy = 0;
+    constraints.anchor =
+        java.awt.GridBagConstraints.NORTHWEST;
+
+    constraints.insets =
+        new java.awt.Insets(0, 0, 0, 10);
+
+    row.add(dot, constraints);
+
+    constraints = new java.awt.GridBagConstraints();
+
+    constraints.gridx = 1;
+    constraints.gridy = 0;
+    constraints.fill =
+        java.awt.GridBagConstraints.HORIZONTAL;
+
+    constraints.weightx = 1.0;
+
+    row.add(text, constraints);
+
+    return row;
+}
+
+private String buildHistoryNote() {
+    StringBuilder notes = new StringBuilder();
+
+    for (TechnicianProblemUpdatePanel panel : updateProblemPanels) {
+        String note = panel.getResolutionNote();
+
+        if (!note.isEmpty()) {
+            if (notes.length() > 0) {
+                notes.append("\n\n");
+            }
+
+            notes.append(note);
+        }
+    }
+
+    return notes.length() == 0
+            ? "Technician updated assigned problems."
+            : notes.toString();
+}
+
+private void saveProblemUpdates() {
+    int ticketId = UserSession.getSelectedTicketId();
+    int technicianId = UserSession.getAccountId();
+
+    if (ticketId == -1 || technicianId == -1) {
+        return;
+    }
+
+    for (TechnicianProblemUpdatePanel panel :
+            updateProblemPanels) {
+
+        if ("Resolved".equals(
+                panel.getSelectedStatusName()
+            )
+            && panel.getResolutionNote().isEmpty()) {
+
+            javax.swing.JOptionPane.showMessageDialog(
+                this,
+                "Enter a resolution note before "
+                + "marking a problem as Resolved."
+            );
+
+            return;
+        }
+    }
+
+    try (Connection connection = openConnection()) {
+        connection.setAutoCommit(false);
+
+        try {
+            for (TechnicianProblemUpdatePanel panel :
+                    updateProblemPanels) {
+
+                int problemStatusId = findStatusId(
+                    connection,
+                    "problem_status",
+                    "problem_status_id",
+                    panel.getSelectedStatusName()
+                );
+
+                String sql = """
+                    UPDATE ticket_problem problem
+                    SET problem_status_id = ?,
+                        resolved_at = CASE
+                            WHEN ? = (
+                                SELECT problem_status_id
+                                FROM problem_status
+                                WHERE status_name = 'Resolved'
+                                LIMIT 1
+                            ) THEN COALESCE(resolved_at, NOW())
+                            ELSE NULL
+                        END
+                    WHERE problem.ticket_problem_id = ?
+                      AND problem.problem_status_id <> (
+                          SELECT problem_status_id
+                          FROM problem_status
+                          WHERE status_name = 'Resolved'
+                          LIMIT 1
+                      )
+                      AND EXISTS (
+                          SELECT 1
+                          FROM ticket_assignment assignment
+                          WHERE assignment.ticket_problem_id =
+                                problem.ticket_problem_id
+                            AND assignment.technician_account_id = ?
+                            AND assignment.unassigned_at IS NULL
+                      )
+                    """;
+
+                try (
+                    PreparedStatement statement =
+                        connection.prepareStatement(sql)
+                ) {
+                    statement.setInt(1, problemStatusId);
+                    statement.setInt(2, problemStatusId);
+                    statement.setInt(3, panel.getTicketProblemId());
+                    statement.setInt(4, technicianId);
+
+                    if (statement.executeUpdate() != 1) {
+                        throw new SQLException(
+                            "This problem was already resolved or reassigned. "
+                            + "Reload the ticket and try again."
+                        );
+                    }
+                }
+            }
+
+            int oldTicketStatusId =
+                getCurrentTicketStatusId(
+                    connection,
+                    ticketId
+                );
+
+            String overallStatus =
+                calculateTicketStatus(
+                    connection,
+                    ticketId
+                );
+
+            int newTicketStatusId = findStatusId(
+                connection,
+                "ticket_status",
+                "ticket_status_id",
+                overallStatus
+            );
+
+            try (
+                PreparedStatement statement =
+                    connection.prepareStatement(
+                        """
+                        UPDATE ticket
+                        SET ticket_status_id = ?,
+                            updated_at = NOW()
+                        WHERE ticket_id = ?
+                        """
+                    )
+            ) {
+                statement.setInt(
+                    1,
+                    newTicketStatusId
+                );
+
+                statement.setInt(2, ticketId);
+
+                statement.executeUpdate();
+            }
+
+            if (oldTicketStatusId != newTicketStatusId) {
+                try (
+                    PreparedStatement statement =
+                        connection.prepareStatement(
+                            """
+                            INSERT INTO ticket_history (
+                                ticket_id,
+                                changed_by_account_id,
+                                old_ticket_status_id,
+                                new_ticket_status_id,
+                                resolution_note,
+                                changed_at
+                            )
+                            VALUES (?, ?, ?, ?, ?, NOW())
+                            """
+                        )
+                ) {
+                    statement.setInt(1, ticketId);
+                    statement.setInt(2, technicianId);
+
+                    statement.setInt(
+                        3,
+                        oldTicketStatusId
+                    );
+
+                    statement.setInt(
+                        4,
+                        newTicketStatusId
+                    );
+
+                    statement.setString(
+                        5,
+                        buildHistoryNote()
+                    );
+
+                    statement.executeUpdate();
+                }
+            }
+
+            connection.commit();
+            
+            if ("Resolved".equalsIgnoreCase(overallStatus)) {
+                NotificationService.notifyRequester(
+                    ticketId,
+                    "Your ticket #" + ticketId
+                    + " has been resolved by a technician."
+                );
+            }
+
+            javax.swing.JOptionPane.showMessageDialog(
+                this,
+                "Problem updates saved."
+            );
+
+            loadSelectedTicket();
+            
+            java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
+
+            if (window instanceof MainFrame) {
+                ((MainFrame) window).showPage("TECHNICIAN_TICKETS");
+            }
+
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+
+        javax.swing.JOptionPane.showMessageDialog(
+            this,
+            "Could not save updates: "
+            + e.getMessage(),
+            "Database Error",
+            javax.swing.JOptionPane.ERROR_MESSAGE
+        );
+    }
+}
+
+private void refreshFooterProfile() {
+    lblAvatar.setText(UserSession.getInitials());
+    lblUserName.setText(UserSession.getFullName());
+    lblRole.setText(UserSession.getRoleName());
+
+    lblAvatar.revalidate();
+    lblAvatar.repaint();
+}
+
+private int findStatusId(
+        Connection connection,
+        String table,
+        String idColumn,
+        String statusName
+) throws SQLException {
+
+    String sql =
+        "SELECT " + idColumn
+        + " FROM " + table
+        + " WHERE status_name = ?";
+
+    try (
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setString(1, statusName);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            if (result.next()) {
+                return result.getInt(idColumn);
+            }
+        }
+    }
+
+    throw new SQLException(
+        "Missing status: " + statusName
+    );
+}
+
+private int getCurrentTicketStatusId(
+        Connection connection,
+        int ticketId
+) throws SQLException {
+
+    try (
+        PreparedStatement statement =
+            connection.prepareStatement(
+                """
+                SELECT ticket_status_id
+                FROM ticket
+                WHERE ticket_id = ?
+                """
+            )
+    ) {
+        statement.setInt(1, ticketId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            if (result.next()) {
+                return result.getInt(
+                    "ticket_status_id"
+                );
+            }
+        }
+    }
+
+    throw new SQLException("Ticket not found.");
+}
+
+private String calculateTicketStatus(
+        Connection connection,
+        int ticketId
+) throws SQLException {
+
+    String sql = """
+        SELECT
+            SUM(
+                CASE
+                    WHEN status.status_name = 'Resolved'
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS resolved_count,
+            COUNT(*) AS total_count
+        FROM ticket_problem problem
+        JOIN problem_status status
+            ON status.problem_status_id =
+               problem.problem_status_id
+        WHERE problem.ticket_id = ?
+        """;
+
+    try (
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setInt(1, ticketId);
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            if (result.next()) {
+                int resolved =
+                    result.getInt("resolved_count");
+
+                int total =
+                    result.getInt("total_count");
+
+                if (total > 0 && resolved == total) {
+                    return "Resolved";
+                }
+            }
+        }
+    }
+
+    return "In Progress";
+}
+
+private String displayStatus(String status) {
+    if ("In Progress".equalsIgnoreCase(status)) {
+        return "In progress";
+    }
+
+    return status;
+}
+
+private String safeText(String text) {
+    if (text == null || text.trim().isEmpty()) {
+        return "";
+    }
+
+    return text;
+}
     
     public void loadIconButton(String filePath, JButton button, int size){
         java.net.URL iconUrl = getClass().getResource(

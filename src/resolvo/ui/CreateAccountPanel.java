@@ -36,7 +36,7 @@ public class CreateAccountPanel extends javax.swing.JPanel {
             """;
 
         try (
-            Connection conn = new clsConnections().setConnection(null,"root", "");
+            Connection conn = new clsConnections().setConnection();
             PreparedStatement statement = conn.prepareStatement(sql);
             ResultSet result = statement.executeQuery() 
         ) {
@@ -756,7 +756,7 @@ public class CreateAccountPanel extends javax.swing.JPanel {
             """;
         
         try(
-            Connection conn = new clsConnections().setConnection(null, "root", "");
+            Connection conn = new clsConnections().setConnection();
             PreparedStatement statement = conn.prepareStatement(sql)
         ){
             statement.setString(1, firstName);

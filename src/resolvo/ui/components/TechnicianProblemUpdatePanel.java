@@ -13,7 +13,8 @@ import javax.swing.border.Border;
  * @author Ken
  */
 public class TechnicianProblemUpdatePanel extends javax.swing.JPanel {
-
+    
+    private int ticketProblemId = -1;
     /**
      * Creates new form TechnicianProblemUpdatePanel
      */
@@ -31,6 +32,63 @@ public class TechnicianProblemUpdatePanel extends javax.swing.JPanel {
         revalidate();
         repaint();
     }
+    
+public void setDatabaseData(
+        int problemId,
+        String problemTitle,
+        String problemCategory,
+        String status,
+        String resolutionNote
+) {
+    ticketProblemId = problemId;
+
+    setPanelData(
+        problemTitle,
+        problemCategory
+    );
+
+    jTextArea1.setText(
+        resolutionNote == null
+            ? ""
+            : resolutionNote
+    );
+
+    if ("Resolved".equalsIgnoreCase(status)) {
+        rbResolved.setSelected(true);
+        pnlResolutionNote.setVisible(true);
+
+    } else if ("In Progress".equalsIgnoreCase(status)) {
+        rbInProgress.setSelected(true);
+        pnlResolutionNote.setVisible(false);
+
+    } else {
+        rbOpen.setSelected(true);
+        pnlResolutionNote.setVisible(false);
+    }
+
+    revalidate();
+    repaint();
+}
+
+public int getTicketProblemId() {
+    return ticketProblemId;
+}
+
+public String getSelectedStatusName() {
+    if (rbResolved.isSelected()) {
+        return "Resolved";
+    }
+
+    if (rbInProgress.isSelected()) {
+        return "In Progress";
+    }
+
+    return "Open";
+}
+
+public String getResolutionNote() {
+    return jTextArea1.getText().trim();
+}
     
     public void setPanelData(String problemTitle, String problemCategory){
         lblProblemName.setText(problemTitle);

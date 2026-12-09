@@ -10,15 +10,41 @@ package resolvo.ui;
  */
 import com.formdev.flatlaf.FlatLightLaf;
 import javax.swing.UIManager;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import javax.swing.JButton;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import resolvo.database.UserSession;
+import resolvo.database.clsConnections;
+
 public class MainFrame extends javax.swing.JFrame {
     
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MainFrame.class.getName());
-
+    
+    private JMenu adminMenu;
+    private JButton btnNotifications;
+    private JButton btnLogout;
+    
+    private AdministratorTicketDetailsPanel
+        administratorTicketDetailsPanel;
     /**
      * Creates new form MainFrame
      */
     public MainFrame() {
         initComponents();
+        
+        java.net.URL iconUrl = getClass().getResource(
+            "/resolvo/assets/resolvo_icon_white.png"
+        );
+
+        if (iconUrl != null) {
+            setIconImage(new javax.swing.ImageIcon(iconUrl).getImage());
+        }
         
         setMinimumSize(new java.awt.Dimension(1024, 650));
         setSize(1280, 720);
@@ -35,25 +61,205 @@ public class MainFrame extends javax.swing.JFrame {
         pnlCards.add(new TechnicianUpdateTicketPanel(), "TECHNICIAN_UPDATE");
         pnlCards.add(new TechnicianHistoryPanel(), "TECHNICIAN_HISTORY");
         pnlCards.add(new AdministratorDashboardPanel(), "ADMIN_DASHBOARD");
-        pnlCards.add(new AdministratorAssignTicketPanel(),"ADMIN_ASSIGN");
-        pnlCards.add(new AdministratorUsersPanel(), "ADMIN_USERS");
+        
+        administratorAssignPanel = new AdministratorAssignTicketPanel();
+        pnlCards.add(administratorAssignPanel, "ADMIN_ASSIGN");
+        
+        pnlCards.add(
+            new AdministratorTicketOverviewPanel(),
+            "ADMIN_TICKETS"
+        );
 
-        javax.swing.JMenu adminMenu = new javax.swing.JMenu("Admin");
-        javax.swing.JMenuItem manageLocations = new javax.swing.JMenuItem("Location manager");
-        manageLocations.addActionListener(e -> showPage("ADMIN_LOCATIONS"));
+        administratorTicketDetailsPanel =
+            new AdministratorTicketDetailsPanel();
+
+        pnlCards.add(
+            administratorTicketDetailsPanel,
+            "ADMIN_TICKET_DETAILS"
+        );
+        
+        pnlCards.add(new AdministratorLocationManagerPanel(),"ADMIN_LOCATIONS");
+        pnlCards.add(new AdministratorUsersPanel(), "ADMIN_USERS");
+        pnlCards.add(new NotificationPanel(), "NOTIFICATIONS");
+
+        adminMenu = new JMenu("Admin");
+
+        JMenuItem manageLocations =
+            new JMenuItem("Location manager");
+
+        manageLocations.addActionListener(
+            e -> showPage("ADMIN_LOCATIONS")
+        );
+
         adminMenu.add(manageLocations);
-        javax.swing.JMenuBar menuBar = new javax.swing.JMenuBar();
+
+        btnNotifications = new JButton();
+
+        btnNotifications.setFont(
+            new java.awt.Font(
+                "Segoe UI",
+                java.awt.Font.BOLD,
+                13
+            )
+        );
+
+        btnNotifications.setFocusPainted(false);
+        btnNotifications.setBorderPainted(false);
+
+        btnNotifications.setContentAreaFilled(false);
+
+        btnNotifications.setCursor(
+            new java.awt.Cursor(
+                java.awt.Cursor.HAND_CURSOR
+            )
+        );
+
+        btnNotifications.addActionListener(
+            e -> showPage("NOTIFICATIONS")
+        );
+
+        btnLogout = new JButton("Log out");
+        btnLogout.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
+        btnLogout.setFocusPainted(false);
+        btnLogout.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnLogout.addActionListener(e -> logOut());
+
+        JMenuBar menuBar = new JMenuBar();
+
+        menuBar.add(btnNotifications);
+        menuBar.add(btnLogout);
         menuBar.add(adminMenu);
+
         setJMenuBar(menuBar);
+
+        refreshTopNavigation();
 
         showPage("SIGN_IN");
     }
     
     private final java.awt.CardLayout cards = new java.awt.CardLayout();
     
+    private AdministratorAssignTicketPanel
+        administratorAssignPanel;
+    
     public void showPage(String pageName) {
+        String role = UserSession.getRoleName();
+
+        boolean isAdministrator =
+            "Administrator".equalsIgnoreCase(role);
+
+        if (pageName.startsWith("ADMIN_")
+                && !isAdministrator) {
+            return;
+        }
+
+        refreshTopNavigation();
+
         cards.show(pnlCards, pageName);
     }
+    
+    public void openAssignmentForTicket(int ticketId) {
+        if (administratorAssignPanel == null) {
+            return;
+        }
+
+        administratorAssignPanel.selectTicket(ticketId);
+
+        showPage("ADMIN_ASSIGN");
+    }
+    
+public void openTicketDetails(int ticketId) {
+    if (administratorTicketDetailsPanel == null) {
+        return;
+    }
+
+    administratorTicketDetailsPanel.setTicketId(ticketId);
+
+    showPage("ADMIN_TICKET_DETAILS");
+}
+    
+    public void refreshTopNavigation() {
+    if (adminMenu == null
+            || btnNotifications == null) {
+        return;
+    }
+
+    boolean isSignedIn =
+        UserSession.getAccountId() != -1;
+
+    boolean isAdministrator =
+        "Administrator".equalsIgnoreCase(
+            UserSession.getRoleName()
+        );
+
+    adminMenu.setVisible(isAdministrator);
+
+    btnNotifications.setVisible(isSignedIn);
+    btnLogout.setVisible(isSignedIn);
+
+    if (!isSignedIn) {
+        return;
+    }
+
+    int unreadCount = getUnreadNotificationCount();
+
+    btnNotifications.setText(
+        unreadCount == 0
+            ? "🔔 Notifications"
+            : "🔔 Notifications ("
+              + unreadCount
+              + ")"
+    );
+
+    btnNotifications.setForeground(
+        unreadCount > 0
+            ? new java.awt.Color(13, 123, 125)
+            : new java.awt.Color(100, 116, 139)
+    );
+}
+
+private void logOut() {
+    UserSession.clear();
+    refreshTopNavigation();
+    cards.show(pnlCards, "SIGN_IN");
+}
+
+private int getUnreadNotificationCount() {
+    String sql = """
+        SELECT COUNT(*) AS unread_count
+        FROM notification
+        WHERE account_id = ?
+          AND is_read = 0
+        """;
+
+    try (
+        Connection connection =
+            new clsConnections().setConnection();
+
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+        statement.setInt(
+            1,
+            UserSession.getAccountId()
+        );
+
+        try (ResultSet result =
+                statement.executeQuery()) {
+
+            if (result.next()) {
+                return result.getInt(
+                    "unread_count"
+                );
+            }
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    return 0;
+}
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always

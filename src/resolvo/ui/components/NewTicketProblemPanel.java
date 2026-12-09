@@ -4,17 +4,166 @@
  */
 package resolvo.ui.components;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import javax.swing.DefaultComboBoxModel;
+import resolvo.database.clsConnections;
+
 /**
  *
  * @author Ken
  */
 public class NewTicketProblemPanel extends javax.swing.JPanel {
+    
+    private boolean loadingProblemChoices;
 
+    private static class ComboChoice {
+        private final int id;
+        private final String label;
+
+        public ComboChoice(int id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+
+        public int getId() {
+            return id;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
     /**
      * Creates new form NewTicketProblemPanel
      */
+    private Connection openConnection() {
+        return new clsConnections().setConnection();
+    }
+    
+    private void configureProblemDropdowns() {
+        cbCategory.addActionListener(e -> {
+            if (!loadingProblemChoices) {
+                loadProblemTypes();
+            }
+        });
+
+        loadCategories();
+    }
+    
+    private void loadCategories() {
+    loadingProblemChoices = true;
+
+    cbCategory.setModel(new DefaultComboBoxModel<>());
+    cbProblemType.setModel(new DefaultComboBoxModel<>());
+
+    cbCategory.addItem(new ComboChoice(-1, "Select category"));
+    cbProblemType.addItem(new ComboChoice(-1, "Select problem type"));
+
+    String sql = """
+        SELECT problem_category_id, category_name
+        FROM problem_category
+        ORDER BY
+            CASE
+                WHEN LOWER(TRIM(category_name)) = 'other' THEN 1
+                ELSE 0
+            END,
+            category_name
+        """;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement = connection.prepareStatement(sql);
+        ResultSet result = statement.executeQuery()
+    ) {
+        while (result.next()) {
+            cbCategory.addItem(new ComboChoice(
+                result.getInt("problem_category_id"),
+                result.getString("category_name")
+            ));
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+    } finally {
+        loadingProblemChoices = false;
+    }
+}
+    
+    private void loadProblemTypes() {
+    loadingProblemChoices = true;
+
+    cbProblemType.setModel(new DefaultComboBoxModel<>());
+    cbProblemType.addItem(new ComboChoice(-1, "Select problem type"));
+
+    Object selected = cbCategory.getSelectedItem();
+
+    if (!(selected instanceof ComboChoice)) {
+        loadingProblemChoices = false;
+        return;
+    }
+
+    int categoryId = ((ComboChoice) selected).getId();
+
+    if (categoryId == -1) {
+        loadingProblemChoices = false;
+        return;
+    }
+
+    String sql = """
+        SELECT problem_type_id, problem_name
+        FROM problem_type
+        WHERE problem_category_id = ?
+          AND is_active = 1
+        ORDER BY
+            CASE
+                WHEN LOWER(TRIM(problem_name)) = 'other' THEN 1
+                ELSE 0
+            END,
+            problem_name
+        """;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement = connection.prepareStatement(sql)
+    ) {
+        statement.setInt(1, categoryId);
+
+        try (ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                cbProblemType.addItem(new ComboChoice(
+                    result.getInt("problem_type_id"),
+                    result.getString("problem_name")
+                ));
+            }
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+    } finally {
+        loadingProblemChoices = false;
+    }
+}
+    public int getSelectedProblemTypeId() {
+    Object selected = cbProblemType.getSelectedItem();
+
+    if (selected instanceof ComboChoice) {
+        return ((ComboChoice) selected).getId();
+    }
+
+    return -1;
+}
+
+public String getProblemDetails() {
+    return txtDetails.getText().trim();
+}
+    
     public NewTicketProblemPanel() {
         initComponents();
+        configureProblemDropdowns();
     }
     
     public void setRemoveVisibility(boolean visible){
@@ -92,6 +241,7 @@ public class NewTicketProblemPanel extends javax.swing.JPanel {
         cbCategory.setForeground(new java.awt.Color(18, 36, 59));
         cbCategory.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         cbCategory.setPreferredSize(new java.awt.Dimension(72, 48));
+        cbCategory.addActionListener(this::cbCategoryActionPerformed);
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 2;
@@ -180,11 +330,29 @@ public class NewTicketProblemPanel extends javax.swing.JPanel {
         add(jScrollPane1, gridBagConstraints);
     }// </editor-fold>//GEN-END:initComponents
 
+    private void cbCategoryActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cbCategoryActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_cbCategoryActionPerformed
+    
+    public void setProblemNumber(int number) {
+    lblProblemHeading.setText("Problem " + number);
+}
+
+public void setRemoveAction(
+        java.awt.event.ActionListener listener
+) {
+    for (java.awt.event.ActionListener oldListener
+            : btnRemove.getActionListeners()) {
+        btnRemove.removeActionListener(oldListener);
+    }
+
+    btnRemove.addActionListener(listener);
+}
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnRemove;
-    private javax.swing.JComboBox<String> cbCategory;
-    private javax.swing.JComboBox<String> cbProblemType;
+    private javax.swing.JComboBox<ComboChoice> cbCategory;
+    private javax.swing.JComboBox<ComboChoice> cbProblemType;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JLabel lblCategory;
     private javax.swing.JLabel lblProblemDetails;

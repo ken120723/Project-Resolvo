@@ -5,8 +5,24 @@ import java.awt.event.*;
 import javax.swing.*;
 import javax.swing.border.*;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import resolvo.database.clsConnections;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import resolvo.database.UserSession;
+import resolvo.ui.components.DashboardBarChartPanel;
+
 /** Responsive administrator overview built entirely with GridBagLayout. */
 public class AdministratorDashboardPanel extends JPanel {
+    private JLabel footerAvatar;
+    private JLabel footerName;
+    private JLabel footerRole;
+
     private static final Color NAVY = new Color(16, 36, 59);
     private static final Color NAVY_LIGHT = new Color(38, 60, 84);
     private static final Color PAGE = new Color(246, 248, 251);
@@ -21,18 +37,65 @@ public class AdministratorDashboardPanel extends JPanel {
     private final JPanel header = new JPanel(new GridBagLayout());
     private final JPanel statistics = new JPanel(new GridBagLayout());
     private final JPanel details = new JPanel(new GridBagLayout());
+    private final JPanel analytics = new JPanel(new GridBagLayout());
     private final JPanel assignment = new RoundedPanel(Color.WHITE, new Color(226, 232, 240));
     private final JPanel workload = new RoundedPanel(Color.WHITE, new Color(226, 232, 240));
+    private final DashboardBarChartPanel commonProblemsChart =
+        new DashboardBarChartPanel();
+    private final DashboardBarChartPanel statusChart =
+        new DashboardBarChartPanel();
+    private final DashboardBarChartPanel priorityChart =
+        new DashboardBarChartPanel();
     private boolean compact;
 
     public AdministratorDashboardPanel() {
         setLayout(new BorderLayout());
         setBackground(PAGE);
+
         createDashboard();
+
         addComponentListener(new ComponentAdapter() {
-            @Override public void componentResized(ComponentEvent e) { refreshResponsiveLayout(); }
+            @Override
+            public void componentResized(ComponentEvent e) {
+                refreshResponsiveLayout();
+            }
+
+            @Override
+            public void componentShown(ComponentEvent e) {
+                refreshFooterProfile();
+                refreshDashboard();
+            }
         });
     }
+    
+private void refreshDashboard() {
+    loadStatistics();
+    loadNeedsAssignment();
+    loadWorkload();
+    loadAnalytics();
+
+    statistics.revalidate();
+    statistics.repaint();
+
+    assignment.revalidate();
+    assignment.repaint();
+
+    workload.revalidate();
+    workload.repaint();
+
+    analytics.revalidate();
+    analytics.repaint();
+}
+    
+    private Connection openConnection() {
+        return new clsConnections().setConnection();
+    }
+    
+    private void refreshFooterProfile() {
+    footerAvatar.setText(UserSession.getInitials());
+    footerName.setText(UserSession.getFullName());
+    footerRole.setText(UserSession.getRoleName());
+}
 
     private void createDashboard() {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar(), scrollPage());
@@ -46,10 +109,12 @@ public class AdministratorDashboardPanel extends JPanel {
         page.setBorder(new EmptyBorder(38, 40, 40, 40));
         put(page, header, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 24, 0));
         put(page, statistics, 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 22, 0));
-        put(page, details, 0, 2, 1, 1, 1, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, ZERO);
+        put(page, details, 0, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 22, 0));
+        put(page, analytics, 0, 3, 1, 1, 1, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, ZERO);
         createHeader();
         createStatistics();
         createDetails();
+        createAnalytics();
     }
 
     private JScrollPane scrollPage() {
@@ -74,26 +139,36 @@ public class AdministratorDashboardPanel extends JPanel {
         put(brand, label("Resolvo", new Font("Segoe UI", Font.BOLD, 22), Color.WHITE), 1, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
         put(panel, brand, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 6, 42, 6));
 
-        String[] entries = {"Dashboard", "Tickets", "Users"};
-        String[] icons = {"/resolvo/assets/dashboard_selected.png", "/resolvo/assets/my_tickets.png", "/resolvo/assets/users.png"};
+        String[] entries = {"Dashboard", "Tickets", "Users", "Locations"};
+        String[] icons = {"/resolvo/assets/dashboard_selected.png", "/resolvo/assets/my_tickets.png", "/resolvo/assets/users.png", "/resolvo/assets/location.png"};
         for (int i = 0; i < entries.length; i++) {
             JButton navigation = navButton(entries[i], icons[i], i == 0);
-            if (i == 1) navigation.addActionListener(e -> switchPage("ADMIN_ASSIGN"));
+            if (i == 1) navigation.addActionListener(
+                e -> switchPage("ADMIN_TICKETS")
+            );
             if (i == 2) navigation.addActionListener(e -> switchPage("ADMIN_USERS"));
             put(panel, navigation, 0, i + 1, 1, 1, 0, GridBagConstraints.HORIZONTAL,
                     GridBagConstraints.NORTHWEST, new Insets(0, 0, 7, 0));
+            if (i == 3) navigation.addActionListener(
+                e -> switchPage("ADMIN_LOCATIONS")
+            );
         }
 
         JPanel footer = transparent();
         JSeparator separator = new JSeparator(); separator.setForeground(new Color(41, 65, 91));
         put(footer, separator, 0, 0, 2, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 18, 0));
-        JLabel avatar = label("MS", new Font("Segoe UI", Font.BOLD, 13), Color.WHITE);
-        avatar.setHorizontalAlignment(SwingConstants.CENTER); avatar.setOpaque(true); avatar.setBackground(new Color(42, 68, 97));
-        avatar.setPreferredSize(new Dimension(42, 42)); avatar.setBorder(new RoundedBorder(new Color(42, 68, 97), 21));
-        put(footer, avatar, 0, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST, new Insets(0, 0, 0, 12));
+        footerAvatar = label("", new Font("Segoe UI", Font.BOLD, 13),Color.WHITE);
+        footerAvatar.setHorizontalAlignment(SwingConstants.CENTER); footerAvatar.setOpaque(true); footerAvatar.setBackground(new Color(42, 68, 97));
+        footerAvatar.setPreferredSize(new Dimension(42, 42)); footerAvatar.setBorder(new RoundedBorder(new Color(42, 68, 97), 21));
+        put(footer, footerAvatar, 0, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST, new Insets(0, 0, 0, 12));
         JPanel user = transparent();
-        put(user, label("Maria Santos", BOLD, Color.WHITE), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 0, 2, 0));
-        put(user, label("Administrator", BODY, new Color(172, 186, 202)), 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
+        
+        footerName = label("", BOLD, Color.WHITE);
+        put(user, footerName, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 0, 2, 0));
+        
+        footerRole = label("", BODY, new Color(172, 186, 202));
+        put(user, footerRole, 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
+        
         put(footer, user, 1, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
         put(panel, footer, 0, 8, 1, 1, 1, GridBagConstraints.HORIZONTAL, GridBagConstraints.SOUTHWEST, new Insets(0, 6, 0, 6));
         return panel;
@@ -117,19 +192,123 @@ public class AdministratorDashboardPanel extends JPanel {
         put(heading, label("Dashboard", new Font("Segoe UI", Font.BOLD, 36), INK), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
         put(heading, label("Monday, 19 October", new Font("Segoe UI", Font.PLAIN, 17), MUTED), 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 0, 0, 0));
         put(header, heading, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 0, 0, 18));
-        JTextField search = new JTextField("⌕   Search tickets");
-        search.setFont(new Font("Segoe UI", Font.PLAIN, 16)); search.setForeground(MUTED); search.setBackground(Color.WHITE);
-        search.setPreferredSize(new Dimension(315, 50)); search.setBorder(new RoundedBorder(new Color(220, 227, 236), 14, new Insets(0, 16, 0, 16)));
-        put(header, search, 1, 0, 1, 0, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.EAST, ZERO);
     }
 
-    private void createStatistics() {
-        statistics.setOpaque(false);
-        String[][] data = {{"Total tickets", "128", "All tickets"}, {"Open", "34", "Not yet started"},
-            {"In progress", "21", "Being worked on"}, {"Resolved", "73", "Includes closed"}, {"Urgent", "5", "Need attention first"}};
-        for (int i = 0; i < data.length; i++) statistics.add(statCard(data[i][0], data[i][1], data[i][2], i == 4));
-        layoutStatistics();
+private void createStatistics() {
+    loadStatistics();
+}
+
+private void loadStatistics() {
+    statistics.removeAll();
+
+    int totalTickets = 0;
+    int openTickets = 0;
+    int inProgressTickets = 0;
+    int resolvedTickets = 0;
+    int urgentTickets = 0;
+
+    String sql = """
+        SELECT
+            COUNT(*) AS total_tickets,
+            SUM(
+                CASE
+                    WHEN ts.status_name = 'Open'
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS open_tickets,
+            SUM(
+                CASE
+                    WHEN ts.status_name = 'In Progress'
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS in_progress_tickets,
+            SUM(
+                CASE
+                    WHEN ts.status_name IN ('Resolved', 'Closed')
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS resolved_tickets,
+            SUM(
+                CASE
+                    WHEN tp.priority_name = 'Urgent'
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS urgent_tickets
+        FROM ticket t
+        JOIN ticket_status ts
+            ON ts.ticket_status_id = t.ticket_status_id
+        JOIN ticket_priority tp
+            ON tp.ticket_priority_id = t.ticket_priority_id
+        """;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(sql);
+        ResultSet result = statement.executeQuery()
+    ) {
+        if (result.next()) {
+            totalTickets = result.getInt("total_tickets");
+            openTickets = result.getInt("open_tickets");
+            inProgressTickets =
+                result.getInt("in_progress_tickets");
+            resolvedTickets =
+                result.getInt("resolved_tickets");
+            urgentTickets =
+                result.getInt("urgent_tickets");
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
     }
+
+    String[][] data = {
+        {
+            "Total tickets",
+            String.valueOf(totalTickets),
+            "All tickets"
+        },
+        {
+            "Open",
+            String.valueOf(openTickets),
+            "Not yet started"
+        },
+        {
+            "In progress",
+            String.valueOf(inProgressTickets),
+            "Being worked on"
+        },
+        {
+            "Resolved",
+            String.valueOf(resolvedTickets),
+            "Includes closed"
+        },
+        {
+            "Urgent",
+            String.valueOf(urgentTickets),
+            "Need attention first"
+        }
+    };
+
+    for (int i = 0; i < data.length; i++) {
+        statistics.add(
+            statCard(
+                data[i][0],
+                data[i][1],
+                data[i][2],
+                i == 4
+            )
+        );
+    }
+
+    layoutStatistics();
+    statistics.revalidate();
+    statistics.repaint();
+}
 
     private JPanel statCard(String heading, String total, String footnote, boolean urgent) {
         Color alert = new Color(183, 42, 42);
@@ -146,47 +325,663 @@ public class AdministratorDashboardPanel extends JPanel {
     private void createDetails() {
         details.setOpaque(false);
         createAssignmentCard();
-        createWorkloadCard();
+        loadWorkload();
         layoutDetails();
     }
 
-    private void createAssignmentCard() {
-        assignment.setLayout(new GridBagLayout());
-        JPanel top = transparent(), title = transparent();
-        put(title, label("Needs assignment", new Font("Segoe UI", Font.BOLD, 22), INK), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
-        put(title, label("34 tickets with unassigned problems", BODY, MUTED), 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(4, 0, 0, 0));
-        put(top, title, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
-        JButton all = new JButton("View all tickets");
-        all.setFont(new Font("Segoe UI", Font.BOLD, 15)); all.setForeground(TEAL); all.setBorderPainted(false); all.setContentAreaFilled(false); all.setFocusPainted(false);
-        all.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); all.addActionListener(e -> switchPage("ADMIN_ASSIGN"));
-        put(top, all, 1, 0, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.EAST, ZERO);
-        put(assignment, top, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(26, 28, 22, 28));
+    private void createAnalytics() {
+        analytics.setOpaque(false);
+        loadAnalytics();
+    }
 
-        JPanel table = new JPanel(new GridBagLayout()); table.setOpaque(false);
-        table.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(232, 237, 242)));
-        String[] heads = {"Ticket", "Requester", "Location", "Problems", "Priority"};
-        double[] weights = {2.25, 1.15, 1.75, 1.05, .78};
-        for (int i = 0; i < heads.length; i++) put(table, label(heads[i], new Font("Segoe UI", Font.BOLD, 14), MUTED), i, 0, 1,
-                weights[i], 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(15, i == 0 ? 28 : 12, 15, i == 4 ? 28 : 12));
-        String[][] rows = {
-            {"Station 6 in IT Laboratory 2 is<br>not working", "#1042", "Jenna Cruz", "IT Laboratory 2", "Building A · 2nd floor", "3", "3", "High"},
-            {"Faculty email login keeps<br>failing", "#1039", "Diego<br>Ramos", "Faculty Office", "Administration Building ·<br>1st floor", "1", "1", "Urgent"},
-            {"Projector and cable problems<br>in Room 204", "#1041", "Marco Reyes", "Room 204", "Building B · 2nd floor", "2", "1", "Medium"},
-            {"Wi-Fi drops in the cafeteria", "#1038", "Lea Torres", "Cafeteria", "Student Center · Ground<br>floor", "1", "1", "Medium"},
-            {"Library printer problems", "#1037", "Ana<br>Villanueva", "Library Main Hall", "Library · 1st floor", "3", "2", "Low"}
+    private void loadAnalytics() {
+        commonProblemsChart.setBars(loadChartBars(
+            """
+            SELECT
+                problem_type.problem_name AS chart_label,
+                COUNT(ticket_problem.ticket_problem_id) AS chart_value
+            FROM ticket_problem
+            JOIN problem_type
+                ON problem_type.problem_type_id =
+                   ticket_problem.problem_type_id
+            GROUP BY
+                problem_type.problem_type_id,
+                problem_type.problem_name
+            ORDER BY chart_value DESC, chart_label ASC
+            LIMIT 5
+            """,
+            TEAL,
+            "problems"
+        ));
+
+        statusChart.setBars(loadChartBars(
+            """
+            SELECT
+                ticket_status.status_name AS chart_label,
+                COUNT(ticket.ticket_id) AS chart_value
+            FROM ticket_status
+            LEFT JOIN ticket
+                ON ticket.ticket_status_id =
+                   ticket_status.ticket_status_id
+            GROUP BY
+                ticket_status.ticket_status_id,
+                ticket_status.status_name
+            ORDER BY
+                FIELD(
+                    UPPER(ticket_status.status_name),
+                    'OPEN',
+                    'IN PROGRESS',
+                    'RESOLVED',
+                    'CLOSED'
+                ),
+                chart_label ASC
+            """,
+            NAVY_LIGHT,
+            "status"
+        ));
+
+        priorityChart.setBars(loadChartBars(
+            """
+            SELECT
+                ticket_priority.priority_name AS chart_label,
+                COUNT(ticket.ticket_id) AS chart_value
+            FROM ticket_priority
+            LEFT JOIN ticket
+                ON ticket.ticket_priority_id =
+                   ticket_priority.ticket_priority_id
+            GROUP BY
+                ticket_priority.ticket_priority_id,
+                ticket_priority.priority_name
+            ORDER BY
+                FIELD(
+                    UPPER(ticket_priority.priority_name),
+                    'URGENT',
+                    'HIGH',
+                    'MEDIUM',
+                    'LOW'
+                ),
+                chart_label ASC
+            """,
+            TEAL,
+            "priority"
+        ));
+
+        layoutAnalytics();
+    }
+
+    private List<DashboardBarChartPanel.Bar> loadChartBars(
+            String sql,
+            Color defaultColor,
+            String kind
+    ) {
+        List<DashboardBarChartPanel.Bar> bars =
+            new ArrayList<>();
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(sql);
+            ResultSet result = statement.executeQuery()
+        ) {
+            while (result.next()) {
+                String label = result.getString("chart_label");
+
+                bars.add(new DashboardBarChartPanel.Bar(
+                    label,
+                    result.getInt("chart_value"),
+                    chartColor(kind, label, defaultColor)
+                ));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        return bars;
+    }
+
+    private Color chartColor(
+            String kind,
+            String label,
+            Color defaultColor
+    ) {
+        String key = label == null
+            ? ""
+            : label.trim().toUpperCase();
+
+        if ("priority".equals(kind)) {
+            if ("URGENT".equals(key)) {
+                return new Color(183, 42, 42);
+            }
+
+            if ("HIGH".equals(key)) {
+                return new Color(190, 104, 32);
+            }
+
+            if ("MEDIUM".equals(key)) {
+                return new Color(159, 132, 0);
+            }
+
+            return TEAL;
+        }
+
+        if ("status".equals(kind)) {
+            if ("RESOLVED".equals(key)
+                    || "CLOSED".equals(key)) {
+                return new Color(45, 134, 70);
+            }
+
+            if ("IN PROGRESS".equals(key)) {
+                return TEAL;
+            }
+        }
+
+        return defaultColor;
+    }
+
+    private JPanel analyticsCard(
+            String title,
+            String subtitle,
+            DashboardBarChartPanel chart
+    ) {
+        JPanel card = new RoundedPanel(
+            Color.WHITE,
+            new Color(226, 232, 240)
+        );
+
+        card.setLayout(new GridBagLayout());
+
+        put(card, label(
+            title,
+            new Font("Segoe UI", Font.BOLD, 20),
+            INK
+        ), 0, 0, 1, 1, 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            new Insets(24, 26, 3, 26));
+
+        put(card, label(subtitle, BODY, MUTED),
+            0, 1, 1, 1, 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            new Insets(0, 26, 20, 26));
+
+        put(card, chart,
+            0, 2, 1, 1, 1,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.NORTHWEST,
+            new Insets(0, 26, 26, 26));
+
+        return card;
+    }
+
+    private void layoutAnalytics() {
+        analytics.removeAll();
+
+        JPanel commonProblems = analyticsCard(
+            "Most common problems",
+            "Top reported problem types",
+            commonProblemsChart
+        );
+
+        JPanel statuses = analyticsCard(
+            "Ticket status",
+            "Current ticket distribution",
+            statusChart
+        );
+
+        JPanel priorities = analyticsCard(
+            "Ticket priorities",
+            "Current workload by urgency",
+            priorityChart
+        );
+
+        JPanel[] cards = {
+            commonProblems,
+            statuses,
+            priorities
         };
-        for (int i = 0; i < rows.length; i++) addTicketRow(table, i + 1, rows[i], weights);
-        put(assignment, table, 0, 1, 1, 1, 1, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST, ZERO);
+
+        int columns = compact ? 1 : 3;
+
+        for (int index = 0; index < cards.length; index++) {
+            int column = index % columns;
+            int row = index / columns;
+
+            put(analytics, cards[index], column, row, 1,
+                1.0, 0.0,
+                GridBagConstraints.BOTH,
+                GridBagConstraints.NORTHWEST,
+                new Insets(
+                    row == 0 ? 0 : 16,
+                    column == 0 ? 0 : 16,
+                    0,
+                    0
+                ));
+        }
+
+        analytics.revalidate();
+        analytics.repaint();
     }
 
-    private void addTicketRow(JPanel table, int row, String[] d, double[] w) {
-        Insets first = new Insets(18, 28, 18, 12), middle = new Insets(18, 12, 18, 12), last = new Insets(18, 12, 18, 28);
-        put(table, twoLine(d[0], d[1], true), 0, row, 1, w[0], 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, first);
-        put(table, html(d[2], BODY, new Color(55, 72, 93)), 1, row, 1, w[1], 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, middle);
-        put(table, twoLine(d[3], d[4], false), 2, row, 1, w[2], 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, middle);
-        put(table, twoLine("<b>" + d[5] + "</b> problem" + ("1".equals(d[5]) ? "" : "s"), "<font color='#ad6500'>" + d[6] + " <b>unassigned</b></font>", false), 3, row, 1, w[3], 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, middle);
-        put(table, priority(d[7]), 4, row, 1, w[4], 0, GridBagConstraints.NONE, GridBagConstraints.WEST, last);
+private void createAssignmentCard() {
+    loadNeedsAssignment();
+}
+
+private void loadNeedsAssignment() {
+    assignment.removeAll();
+    assignment.setLayout(new GridBagLayout());
+
+    int unassignedProblemCount = 0;
+
+    String countSql = """
+        SELECT COUNT(*) AS total_unassigned
+        FROM ticket_problem tp
+        JOIN problem_status ps
+            ON ps.problem_status_id =
+               tp.problem_status_id
+        WHERE LOWER(ps.status_name) <> 'resolved'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM ticket_assignment ta
+            WHERE ta.ticket_problem_id =
+                  tp.ticket_problem_id
+              AND ta.unassigned_at IS NULL
+        )
+        """;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(countSql);
+        ResultSet result = statement.executeQuery()
+    ) {
+        if (result.next()) {
+            unassignedProblemCount =
+                result.getInt("total_unassigned");
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
     }
+
+    JPanel top = transparent();
+    JPanel title = transparent();
+
+    put(
+        title,
+        label(
+            "Needs assignment",
+            new Font("Segoe UI", Font.BOLD, 22),
+            INK
+        ),
+        0, 0, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        ZERO
+    );
+
+    put(
+        title,
+        label(
+            unassignedProblemCount
+            + " unassigned problem"
+            + (unassignedProblemCount == 1 ? "" : "s"),
+            BODY,
+            MUTED
+        ),
+        0, 1, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        new Insets(4, 0, 0, 0)
+    );
+
+    put(
+        top,
+        title,
+        0, 0, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        ZERO
+    );
+
+    JButton all = new JButton("View all tickets");
+
+    all.setFont(
+        new Font("Segoe UI", Font.BOLD, 15)
+    );
+
+    all.setForeground(TEAL);
+    all.setBorderPainted(false);
+    all.setContentAreaFilled(false);
+    all.setFocusPainted(false);
+
+    all.setCursor(
+        Cursor.getPredefinedCursor(
+            Cursor.HAND_CURSOR
+        )
+    );
+
+    all.addActionListener(
+        e -> switchPage("ADMIN_TICKETS")
+    );
+
+    put(
+        top,
+        all,
+        1, 0, 1, 0, 0,
+        GridBagConstraints.NONE,
+        GridBagConstraints.EAST,
+        ZERO
+    );
+
+    put(
+        assignment,
+        top,
+        0, 0, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.NORTHWEST,
+        new Insets(26, 28, 22, 28)
+    );
+
+    JPanel table = new JPanel(new GridBagLayout());
+
+    table.setOpaque(false);
+
+    table.setBorder(
+        BorderFactory.createMatteBorder(
+            1, 0, 0, 0,
+            new Color(232, 237, 242)
+        )
+    );
+
+    String[] headings = {
+        "Ticket",
+        "Requester",
+        "Location",
+        "Problems",
+        "Priority"
+    };
+
+    double[] weights = {
+        2.25, 1.15, 1.75, 1.05, .78
+    };
+
+    for (int i = 0; i < headings.length; i++) {
+        put(
+            table,
+            label(
+                headings[i],
+                new Font("Segoe UI", Font.BOLD, 14),
+                MUTED
+            ),
+            i, 0, 1,
+            weights[i], 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            new Insets(
+                15,
+                i == 0 ? 28 : 12,
+                15,
+                i == 4 ? 28 : 12
+            )
+        );
+    }
+
+    String ticketSql = """
+        SELECT
+            t.ticket_id,
+            t.title,
+            a.first_name,
+            a.last_name,
+            b.building_name,
+            f.floor_name,
+            r.room_name,
+            priority.priority_name,
+            COUNT(tp.ticket_problem_id) AS total_problems,
+            SUM(
+                CASE
+                    WHEN LOWER(problem_status.status_name)
+                         <> 'resolved'
+                     AND NOT EXISTS (
+                        SELECT 1
+                        FROM ticket_assignment ta
+                        WHERE ta.ticket_problem_id =
+                              tp.ticket_problem_id
+                          AND ta.unassigned_at IS NULL
+                    )
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS unassigned_problems
+        FROM ticket t
+        JOIN account a
+            ON a.account_id = t.requester_account_id
+        JOIN location l
+            ON l.location_id = t.location_id
+        JOIN building b
+            ON b.building_id = l.building_id
+        JOIN floor f
+            ON f.floor_id = l.floor_id
+        JOIN room r
+            ON r.room_id = l.room_id
+        JOIN ticket_priority priority
+            ON priority.ticket_priority_id =
+               t.ticket_priority_id
+        JOIN ticket_problem tp
+            ON tp.ticket_id = t.ticket_id
+        JOIN problem_status problem_status
+            ON problem_status.problem_status_id =
+               tp.problem_status_id
+        GROUP BY
+            t.ticket_id,
+            t.title,
+            a.first_name,
+            a.last_name,
+            b.building_name,
+            f.floor_name,
+            r.room_name,
+            priority.priority_name,
+            t.date_created
+        HAVING unassigned_problems > 0
+        ORDER BY
+            FIELD(
+                priority.priority_name,
+                'Urgent',
+                'High',
+                'Medium',
+                'Low'
+            ),
+            t.date_created ASC
+        LIMIT 5
+        """;
+
+    int row = 1;
+
+    try (
+        Connection connection = openConnection();
+        PreparedStatement statement =
+            connection.prepareStatement(ticketSql);
+        ResultSet result = statement.executeQuery()
+    ) {
+        while (result.next()) {
+            int ticketId = result.getInt("ticket_id");
+
+            String[] data = {
+                result.getString("title"),
+                "#" + ticketId,
+                result.getString("first_name")
+                    + " "
+                    + result.getString("last_name"),
+                result.getString("room_name"),
+                result.getString("building_name")
+                    + " · "
+                    + result.getString("floor_name"),
+                String.valueOf(
+                    result.getInt("total_problems")
+                ),
+                String.valueOf(
+                    result.getInt("unassigned_problems")
+                ),
+                result.getString("priority_name")
+            };
+
+            addTicketRow(
+                table,
+                row++,
+                ticketId,
+                data,
+                weights
+            );
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    if (row == 1) {
+        put(
+            table,
+            label(
+                "No ticket problems are waiting for assignment.",
+                BODY,
+                MUTED
+            ),
+            0, 1, 5, 1, 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            new Insets(22, 28, 22, 28)
+        );
+    }
+
+    put(
+        assignment,
+        table,
+        0, 1, 1, 1, 1,
+        GridBagConstraints.BOTH,
+        GridBagConstraints.NORTHWEST,
+        ZERO
+    );
+
+    assignment.revalidate();
+    assignment.repaint();
+}
+
+    private void addTicketRow(
+            JPanel table,
+            int row,
+            int ticketId,
+            String[] d, 
+            double[] w
+    ) {
+        JPanel ticketCell = twoLine(d[0], d[1], true);
+
+        JLabel requesterCell = html(d[2], BODY, new Color(55, 72, 93));
+
+        JPanel locationCell =
+            twoLine(d[3], d[4], false);
+
+        JPanel problemsCell =
+            twoLine(
+                "<b>" + d[5] + "</b> problem"
+                + ("1".equals(d[5]) ? "" : "s"),
+                "<font color='#ad6500'>"
+                + d[6]
+                + " <b>unassigned</b></font>",
+                false
+            );
+
+        JLabel priorityCell = priority(d[7]);
+
+        makeAssignmentLink(ticketCell, ticketId);
+        makeAssignmentLink(requesterCell, ticketId);
+        makeAssignmentLink(locationCell, ticketId);
+        makeAssignmentLink(problemsCell, ticketId);
+        makeAssignmentLink(priorityCell, ticketId);
+
+        Insets first = new Insets(18, 28, 18, 12);
+        Insets middle = new Insets(18, 12, 18, 12);
+        Insets last = new Insets(18, 12, 18, 28);
+
+        put(
+            table, ticketCell,
+            0, row, 1, w[0], 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            first
+        );
+
+        put(
+            table, requesterCell,
+            1, row, 1, w[1], 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            middle
+        );
+
+        put(
+            table, locationCell,
+            2, row, 1, w[2], 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            middle
+        );
+
+        put(
+            table, problemsCell,
+            3, row, 1, w[3], 0,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            middle
+        );
+
+        put(
+            table, priorityCell,
+            4, row, 1, w[4], 0,
+            GridBagConstraints.NONE,
+            GridBagConstraints.WEST,
+            last
+        );
+    }
+    
+    
+private void makeAssignmentLink(
+        java.awt.Component component,
+        int ticketId
+) {
+    component.setCursor(
+        Cursor.getPredefinedCursor(
+            Cursor.HAND_CURSOR
+        )
+    );
+
+    component.addMouseListener(
+        new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(
+                    java.awt.event.MouseEvent event
+            ) {
+                Window window =
+                    SwingUtilities.getWindowAncestor(
+                        AdministratorDashboardPanel.this
+                    );
+
+                if (window instanceof MainFrame) {
+                    ((MainFrame) window)
+                        .openAssignmentForTicket(ticketId);
+                }
+            }
+        }
+    );
+
+    if (component instanceof java.awt.Container) {
+        for (java.awt.Component child :
+                ((java.awt.Container) component)
+                    .getComponents()) {
+
+            makeAssignmentLink(child, ticketId);
+        }
+    }
+}
 
     private JPanel twoLine(String first, String second, boolean strong) {
         JPanel cell = transparent();
@@ -206,21 +1001,210 @@ public class AdministratorDashboardPanel extends JPanel {
         return result;
     }
 
-    private void createWorkloadCard() {
-        workload.setLayout(new GridBagLayout());
-        put(workload, label("Technician workload", new Font("Segoe UI", Font.BOLD, 22), INK), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(26, 28, 3, 28));
-        put(workload, label("Active problems per technician", BODY, MUTED), 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 28, 25, 28));
-        addWorkload("Paolo Mendoza", 6, 2, 0); addWorkload("Rina Aquino", 4, 3, 1); addWorkload("Kenji Lim", 3, 4, 2);
+private void loadWorkload() {
+    workload.removeAll();
+    workload.setLayout(new GridBagLayout());
+
+    put(
+        workload,
+        label(
+            "Technician workload",
+            new Font("Segoe UI", Font.BOLD, 22),
+            INK
+        ),
+        0, 0, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        new Insets(26, 28, 3, 28)
+    );
+
+    put(
+        workload,
+        label(
+            "Active problems per technician",
+            BODY,
+            MUTED
+        ),
+        0, 1, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        new Insets(0, 28, 25, 28)
+    );
+
+    List<String> technicianNames =
+        new ArrayList<>();
+
+    List<Integer> problemCounts =
+        new ArrayList<>();
+
+    String sql = """
+        SELECT
+            a.account_id,
+            CONCAT(
+                a.first_name,
+                ' ',
+                a.last_name
+            ) AS technician_name,
+            COUNT(
+                CASE
+                    WHEN ps.status_name <> 'Resolved'
+                    THEN tp.ticket_problem_id
+                    ELSE NULL
+                END
+            ) AS active_problem_count
+        FROM account a
+        JOIN role r
+            ON r.role_id = a.role_id
+        LEFT JOIN ticket_assignment ta
+            ON ta.technician_account_id =
+               a.account_id
+           AND ta.unassigned_at IS NULL
+        LEFT JOIN ticket_problem tp
+            ON tp.ticket_problem_id =
+               ta.ticket_problem_id
+        LEFT JOIN problem_status ps
+            ON ps.problem_status_id =
+               tp.problem_status_id
+        WHERE r.role_name = 'Technician'
+          AND a.is_active = 1
+        GROUP BY
+            a.account_id,
+            a.first_name,
+            a.last_name
+        ORDER BY
+            active_problem_count DESC,
+            a.first_name,
+            a.last_name
+        """;
+
+    try (
+        Connection connection = new clsConnections()
+            .setConnection();
+
+        PreparedStatement statement =
+            connection.prepareStatement(sql);
+
+        ResultSet result =
+            statement.executeQuery()
+    ) {
+        while (result.next()) {
+            technicianNames.add(
+                result.getString("technician_name")
+            );
+
+            problemCounts.add(
+                result.getInt(
+                    "active_problem_count"
+                )
+            );
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
     }
 
-    private void addWorkload(String name, int count, int gridY, int index) {
-        JPanel item = transparent();
-        put(item, label(name, BOLD, INK), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, ZERO);
-        JLabel number = label(String.valueOf(count), BODY, MUTED); number.setHorizontalAlignment(SwingConstants.RIGHT);
-        put(item, number, 1, 0, 1, 0, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.EAST, ZERO);
-        put(item, new Progress((double) count / 6), 0, 1, 2, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(10, 0, index == 2 ? 0 : 26, 0));
-        put(workload, item, 0, gridY, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 28, 0, 28));
+    if (technicianNames.isEmpty()) {
+        JLabel emptyLabel = label(
+            "No active technician accounts found.",
+            BODY,
+            MUTED
+        );
+
+        put(
+            workload,
+            emptyLabel,
+            0, 2, 1, 1, 1,
+            GridBagConstraints.HORIZONTAL,
+            GridBagConstraints.WEST,
+            new Insets(0, 28, 26, 28)
+        );
+
+        return;
     }
+
+    int highestWorkload = 1;
+
+    for (int count : problemCounts) {
+        highestWorkload = Math.max(
+            highestWorkload,
+            count
+        );
+    }
+
+    for (int i = 0; i < technicianNames.size(); i++) {
+        addRealWorkload(
+            technicianNames.get(i),
+            problemCounts.get(i),
+            highestWorkload,
+            i + 2,
+            i == technicianNames.size() - 1
+        );
+    }
+}
+
+private void addRealWorkload(
+        String technicianName,
+        int problemCount,
+        int highestWorkload,
+        int gridY,
+        boolean isLast
+) {
+    JPanel item = transparent();
+
+    put(
+        item,
+        label(technicianName, BOLD, INK),
+        0, 0, 1, 1, 1,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        ZERO
+    );
+
+    JLabel number = label(
+        String.valueOf(problemCount),
+        BODY,
+        MUTED
+    );
+
+    number.setHorizontalAlignment(
+        SwingConstants.RIGHT
+    );
+
+    put(
+        item,
+        number,
+        1, 0, 1, 0, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.EAST,
+        ZERO
+    );
+
+    double progress =
+        (double) problemCount / highestWorkload;
+
+    put(
+        item,
+        new Progress(progress),
+        0, 1, 2, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        new Insets(
+            10,
+            0,
+            isLast ? 0 : 26,
+            0
+        )
+    );
+
+    put(
+        workload,
+        item,
+        0, gridY, 1, 1, 0,
+        GridBagConstraints.HORIZONTAL,
+        GridBagConstraints.WEST,
+        new Insets(0, 28, 0, 28)
+    );
+}
 
     private void refreshResponsiveLayout() {
         boolean newCompact = getWidth() < 1040;

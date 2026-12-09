@@ -1,52 +1,1599 @@
 package resolvo.ui;
 
-import java.awt.*;
-import java.awt.event.*;
-import javax.swing.*;
-import javax.swing.border.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JSplitPane;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import resolvo.database.UserSession;
+import resolvo.database.clsConnections;
 
-/** Administrator ticket detail with independent technician assignment per problem. */
+import resolvo.database.NotificationService;
+
 public class AdministratorAssignTicketPanel extends JPanel {
-    private static final Color NAVY = new Color(16,36,59), ACTIVE = new Color(38,60,84), PAGE = new Color(246,248,251), INK = new Color(22,40,63), MUTED = new Color(100,116,139), TEAL = new Color(13,123,125);
-    private static final Font BODY = new Font("Segoe UI", Font.PLAIN, 15), BOLD = new Font("Segoe UI", Font.BOLD, 16);
-    private static final Insets Z = new Insets(0,0,0,0);
-    private final JPanel page = grid(), columns = grid();
-    private final JLabel confirmation = label("", BODY, TEAL);
-    private boolean compact;
+    
+    private JLabel footerAvatar;
+    private JLabel footerName;
+    private JLabel footerRole;
+
+    private static final Color NAVY =
+        new Color(16, 36, 59);
+
+    private static final Color ACTIVE =
+        new Color(38, 60, 84);
+
+    private static final Color PAGE =
+        new Color(246, 248, 251);
+
+    private static final Color INK =
+        new Color(22, 40, 63);
+
+    private static final Color MUTED =
+        new Color(100, 116, 139);
+
+    private static final Color TEAL =
+        new Color(13, 123, 125);
+
+    private static final Font BODY =
+        new Font("Segoe UI", Font.PLAIN, 15);
+
+    private static final Font BOLD =
+        new Font("Segoe UI", Font.BOLD, 16);
+
+    private final JComboBox<TicketChoice> cbTickets =
+        new JComboBox<>();
+
+    private final JLabel lblTitle =
+        new JLabel("Choose a ticket");
+
+    private final JLabel lblDetails =
+        new JLabel("");
+
+    private final JLabel lblSummary =
+        new JLabel("");
+
+    private final JPanel pnlProblems =
+        new JPanel(new GridBagLayout());
+
+    private final JLabel lblNotice =
+        new JLabel(" ");
+
+    private final Map<Integer, JComboBox<TechnicianChoice>>
+        technicianBoxes = new LinkedHashMap<>();
+
+    private boolean loadingTickets;
+
+    private int preferredTicketId = -1;
+    
+    private static class TicketChoice {
+        private final int ticketId;
+        private final String label;
+
+        public TicketChoice(int ticketId, String label) {
+            this.ticketId = ticketId;
+            this.label = label;
+        }
+
+        public int getTicketId() {
+            return ticketId;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private static class TechnicianChoice {
+        private final int accountId;
+        private final String label;
+
+        public TechnicianChoice(
+                int accountId,
+                String label
+        ) {
+            this.accountId = accountId;
+            this.label = label;
+        }
+
+        public int getAccountId() {
+            return accountId;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
 
     public AdministratorAssignTicketPanel() {
         setLayout(new BorderLayout());
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar(), scroll());
-        split.setDividerLocation(238); split.setDividerSize(0); split.setResizeWeight(0); split.setBorder(null); add(split);
-        page.setBackground(PAGE); page.setBorder(new EmptyBorder(42,40,48,40));
-        header(); content();
-        addComponentListener(new ComponentAdapter() { @Override public void componentResized(ComponentEvent e) { reflow(); } });
+        setBackground(PAGE);
+
+        JSplitPane split = new JSplitPane(
+            JSplitPane.HORIZONTAL_SPLIT,
+            createSidebar(),
+            createScrollPage()
+        );
+
+        split.setDividerLocation(238);
+        split.setDividerSize(0);
+        split.setResizeWeight(0);
+        split.setBorder(null);
+
+        add(split, BorderLayout.CENTER);
+
+        cbTickets.addActionListener(e -> {
+            if (!loadingTickets) {
+                loadSelectedTicket();
+            }
+        });
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                refreshFooterProfile();
+                loadTickets();
+            }
+        });
+    }
+    
+    public void selectTicket(int ticketId) {
+        preferredTicketId = ticketId;
+    }
+    
+private void selectPreferredTicket() {
+    if (preferredTicketId == -1) {
+        return;
     }
 
-    private JScrollPane scroll() { JScrollPane s = new JScrollPane(page); s.setBorder(null); s.getViewport().setBackground(PAGE); s.getVerticalScrollBar().setUnitIncrement(18); s.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER); return s; }
-    private JPanel sidebar() {
-        JPanel side = grid(); side.setBackground(NAVY); side.setOpaque(true); side.setBorder(new EmptyBorder(24,18,22,18));
-        JPanel brand = grid(); JLabel logo = new JLabel(asset("/resolvo/assets/resolvo_icon_white.png", 42)); logo.setPreferredSize(new Dimension(42,42));
-        add(brand,logo,0,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,0,0,12)); add(brand,label("Resolvo",new Font("Segoe UI",Font.BOLD,22),Color.WHITE),1,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z); add(side,brand,0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,6,42,6));
-        String[] navs={"Dashboard","Tickets","Users"}; String[] icons={"/resolvo/assets/dashboard.png","/resolvo/assets/my_tickets_selected.png","/resolvo/assets/users.png"}; for(int i=0;i<navs.length;i++){ JButton n=nav(navs[i],icons[i],i==1); if(i==0)n.addActionListener(e->go("ADMIN_DASHBOARD")); if(i==2)n.addActionListener(e->go("ADMIN_USERS")); add(side,n,0,i+1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,7,0)); }
-        JPanel footer=grid(); JSeparator line=new JSeparator(); line.setForeground(new Color(41,65,91)); add(footer,line,0,0,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,18,0)); JLabel avatar=label("MS",new Font("Segoe UI",Font.BOLD,13),Color.WHITE); avatar.setOpaque(true); avatar.setBackground(new Color(42,68,97)); avatar.setHorizontalAlignment(SwingConstants.CENTER); avatar.setPreferredSize(new Dimension(42,42)); avatar.setBorder(new Round(new Color(42,68,97),21)); add(footer,avatar,0,1,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,0,0,12)); JPanel admin=grid(); add(admin,label("Maria Santos",BOLD,Color.WHITE),0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,0,2,0)); add(admin,label("Administrator",BODY,new Color(172,186,202)),0,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z); add(footer,admin,1,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z); add(side,footer,0,4,1,1,1,GridBagConstraints.HORIZONTAL,GridBagConstraints.SOUTHWEST,new Insets(0,6,0,6)); return side;
+    for (int index = 0;
+            index < cbTickets.getItemCount();
+            index++) {
+
+        TicketChoice choice =
+            cbTickets.getItemAt(index);
+
+        if (choice.getTicketId()
+                == preferredTicketId) {
+
+            cbTickets.setSelectedIndex(index);
+            preferredTicketId = -1;
+            return;
+        }
     }
-    private void header() {
-        JPanel top=grid(); add(top,label("Tickets",new Font("Segoe UI",Font.BOLD,16),TEAL),0,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,0,0,7)); add(top,label("/ #1042",BODY,MUTED),1,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z); add(top,label("Station 6 in IT Laboratory 2 is not working",new Font("Segoe UI",Font.BOLD,36),INK),0,1,2,1,1,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(18,0,18,0)); JPanel chips=grid(); add(chips,chip("●  Open",new Color(255,245,222),new Color(154,97,0)),0,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,0,0,10)); add(chips,chip("High priority",new Color(255,235,221),new Color(165,77,17)),1,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,0,0,10)); add(chips,chip("3 problems",new Color(224,244,244),new Color(10,111,113)),2,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,Z); add(top,chips,0,2,2,1,1,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z); add(page,top,0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,34,0));
+    cbTickets.setSelectedItem(null);
+    
+    preferredTicketId = -1;
+}
+
+    private Connection openConnection() {
+        return new clsConnections().setConnection();
     }
-    private void content() { JPanel left=grid(); add(left,detailCard(),0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,24,0)); add(left,problemCard(),0,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,24,0)); add(left,historyCard(),0,2,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,Z); columns.add(left); columns.add(workloadCard()); layoutColumns(); add(page,columns,0,1,1,1,1,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,Z); }
-    private JPanel detailCard() { JPanel c=card(); add(c,label("Details",new Font("Segoe UI",Font.BOLD,22),INK),0,0,3,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(28,32,28,32)); add(c,label("Several things are wrong at station 6 in the laboratory. The other stations work normally.",new Font("Segoe UI",Font.PLAIN,17),new Color(55,72,93)),0,1,3,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,32,30,32)); JSeparator s=new JSeparator();s.setForeground(new Color(232,237,242));add(c,s,0,2,3,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,32,28,32)); facts(c,"Requester","Jenna Cruz","Computer Science",0);facts(c,"Location","IT Laboratory 2","Building A · 2nd floor",1);facts(c,"Reported","19 Oct, 9:12 AM","",2);return c; }
-    private void facts(JPanel c,String a,String b,String d,int x){JPanel p=grid();add(p,label(a,BODY,MUTED),0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z);add(p,label(b,BOLD,INK),0,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(5,0,0,0));if(!d.isEmpty())add(p,label(d,BODY,MUTED),0,2,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(2,0,0,0));add(c,p,x,3,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,x==0?32:16,28,x==2?32:16));}
-    private JPanel problemCard(){ JPanel c=card(); add(c,label("Problems",new Font("Segoe UI",Font.BOLD,22),INK),0,0,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(28,32,3,32));add(c,label("Choose a technician for each problem. 2 of 3 are chosen.",BODY,MUTED),0,1,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,32,26,32));JSeparator s=new JSeparator();s.setForeground(new Color(232,237,242));add(c,s,0,2,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,32,0,32));problem(c,3,"1","Cannot connect to the internet","Network · Restarting the computer did not help.","Kenji Lim (3 active)");problem(c,4,"2","Monitor flickers","Hardware","Rina Aquino (4 active)");problem(c,5,"3","Keyboard keys not responding","Hardware","Choose a technician"); JPanel saveArea=grid(); JButton save=new JButton("Save assignments");save.setFont(BOLD);save.setForeground(Color.WHITE);save.setBackground(TEAL);save.setFocusPainted(false);save.setBorder(new Round(TEAL,13,new Insets(13,22,13,22)));save.addActionListener(e->confirmation.setText("Assignments saved successfully."));add(saveArea,save,0,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,0,0,20));add(saveArea,label("Each assignment is saved in the ticket history with the time and your name.",BODY,MUTED),1,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z);add(saveArea,confirmation,0,1,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(10,0,0,0));add(c,saveArea,0,6,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(26,32,28,32));return c; }
-    private void problem(JPanel c,int y,String no,String title,String sub,String selected){JPanel d=grid();JLabel n=label(no,new Font("Segoe UI",Font.BOLD,14),new Color(10,111,113));n.setOpaque(true);n.setBackground(new Color(224,244,244));n.setHorizontalAlignment(SwingConstants.CENTER);n.setPreferredSize(new Dimension(33,33));n.setBorder(new Round(new Color(224,244,244),17));add(d,n,0,0,1,0,0,GridBagConstraints.NONE,GridBagConstraints.WEST,new Insets(0,16,0,16));JPanel words=grid();add(words,label(title,BOLD,INK),0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z);add(words,label(sub,BODY,MUTED),0,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(3,0,0,0));add(d,words,1,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,0,0,12));add(c,d,0,y,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(18,16,18,12));JComboBox<String> box=new JComboBox<>(new String[]{selected,"Paolo Mendoza (6 active)","Rina Aquino (4 active)","Kenji Lim (3 active)"});box.setFont(new Font("Segoe UI",Font.PLAIN,16));box.setForeground(INK);box.setBackground(Color.WHITE);box.setPreferredSize(new Dimension(300,58));box.setBorder(new Round(new Color(214,222,232),13,new Insets(0,12,0,12)));add(c,box,1,y,1,0,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.EAST,new Insets(18,12,18,32));}
-    private JPanel workloadCard(){JPanel c=card();add(c,label("Technician workload",new Font("Segoe UI",Font.BOLD,22),INK),0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(28,28,3,28));add(c,label("Active problems per technician",BODY,MUTED),0,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,28,26,28));worker(c,"Paolo Mendoza",6,2);worker(c,"Rina Aquino",4,3);worker(c,"Kenji Lim",3,4);JSeparator s=new JSeparator();s.setForeground(new Color(232,237,242));add(c,s,0,5,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(28,28,20,28));add(c,label("Different problems in one ticket can go to<br>different technicians.",BODY,MUTED),0,6,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,28,28,28));return c;}
-    private void worker(JPanel c,String name,int count,int y){JPanel p=grid();add(p,label(name,BOLD,INK),0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,Z);JLabel n=label(""+count,BODY,MUTED);n.setHorizontalAlignment(SwingConstants.RIGHT);add(p,n,1,0,1,0,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.EAST,Z);add(p,new Progress(count/6.0),0,1,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(10,0,y==4?0:26,0));add(c,p,0,y,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,28,0,28));}
-    private JPanel historyCard(){JPanel c=card();add(c,label("History",new Font("Segoe UI",Font.BOLD,22),INK),0,0,2,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(28,32,20,32));add(c,label("●",new Font("Segoe UI",Font.BOLD,21),TEAL),0,1,1,0,0,GridBagConstraints.NONE,GridBagConstraints.NORTHWEST,new Insets(0,32,0,14));add(c,label("<b>Ticket created</b><br>Jenna Cruz set the status to Open<br>19 Oct, 9:12 AM",BODY,MUTED),1,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,0,20,32));add(c,label("◌",new Font("Segoe UI",Font.BOLD,20),MUTED),0,2,1,0,0,GridBagConstraints.NONE,GridBagConstraints.NORTHWEST,new Insets(0,32,0,14));add(c,label("<b>Waiting for technicians</b><br>The assignments will appear here",BODY,MUTED),1,2,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.WEST,new Insets(0,0,28,32));return c;}
-    private void reflow(){boolean next=getWidth()<1080;if(next==compact&&columns.getComponentCount()>0)return;compact=next;layoutColumns();columns.revalidate();page.revalidate();}
-    private void layoutColumns(){Component[] p=columns.getComponents();columns.removeAll();if(p.length==0)return;if(compact){add(columns,p[0],0,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,24,0));add(columns,p[1],0,1,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,Z);}else{add(columns,p[0],0,0,1,2.25,1,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,new Insets(0,0,0,24));add(columns,p[1],1,0,1,1,0,GridBagConstraints.HORIZONTAL,GridBagConstraints.NORTHWEST,Z);}}
-    private void go(String name){Window w=SwingUtilities.getWindowAncestor(this);if(w==null)return;try{w.getClass().getMethod("showPage",String.class).invoke(w,name);}catch(ReflectiveOperationException ignored){}}
-    private static JPanel grid(){JPanel p=new JPanel(new GridBagLayout());p.setOpaque(false);return p;} private static JPanel card(){JPanel p=new RoundedPanel();p.setLayout(new GridBagLayout());return p;} private static JLabel label(String s,Font f,Color c){JLabel l=new JLabel("<html>"+s.replace("\n","<br>")+"</html>");l.setFont(f);l.setForeground(c);return l;} private static JLabel chip(String s,Color bg,Color fg){JLabel l=label(s,new Font("Segoe UI",Font.BOLD,14),fg);l.setOpaque(true);l.setBackground(bg);l.setBorder(new Round(bg,9,new Insets(7,13,7,13)));return l;} private static ImageIcon asset(String path,int size){java.net.URL url=AdministratorAssignTicketPanel.class.getResource(path);if(url==null)return null;ImageIcon source=new ImageIcon(url);return new ImageIcon(source.getImage().getScaledInstance(size,size,Image.SCALE_SMOOTH));} private static JButton nav(String s,String icon,boolean on){JButton b=new JButton(s);b.setFont(new Font("Segoe UI",on?Font.BOLD:Font.PLAIN,16));b.setForeground(on?Color.WHITE:new Color(184,198,212));b.setBackground(on?ACTIVE:NAVY);b.setContentAreaFilled(on);b.setBorderPainted(false);b.setFocusPainted(false);b.setIcon(asset(icon,20));b.setIconTextGap(12);b.setHorizontalAlignment(SwingConstants.LEFT);b.setBorder(new EmptyBorder(0,16,0,10));b.setPreferredSize(new Dimension(196,50));b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));return b;} private static void add(JPanel p,Component c,int x,int y,int span,double wx,double wy,int fill,int anchor,Insets in){GridBagConstraints g=new GridBagConstraints();g.gridx=x;g.gridy=y;g.gridwidth=span;g.weightx=wx;g.weighty=wy;g.fill=fill;g.anchor=anchor;g.insets=in;p.add(c,g);}
-    private static class RoundedPanel extends JPanel{RoundedPanel(){setOpaque(false);}@Override protected void paintComponent(Graphics x){Graphics2D g=(Graphics2D)x.create();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setColor(Color.WHITE);g.fillRoundRect(0,0,getWidth()-1,getHeight()-1,20,20);g.setColor(new Color(226,232,240));g.drawRoundRect(0,0,getWidth()-1,getHeight()-1,20,20);g.dispose();super.paintComponent(x);}}
-    private static class Round extends EmptyBorder{final Color c;final int r;Round(Color c,int r){this(c,r,new Insets(1,1,1,1));}Round(Color c,int r,Insets i){super(i);this.c=c;this.r=r;}@Override public void paintBorder(Component q,Graphics x,int a,int b,int w,int h){Graphics2D g=(Graphics2D)x.create();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setColor(c);g.drawRoundRect(a,b,w-1,h-1,r*2,r*2);g.dispose();}}
-    private static class Progress extends JPanel{final double v;Progress(double v){this.v=v;setOpaque(false);setPreferredSize(new Dimension(1,8));}@Override protected void paintComponent(Graphics x){Graphics2D g=(Graphics2D)x.create();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);int y=Math.max(0,(getHeight()-8)/2);g.setColor(new Color(234,238,242));g.fillRoundRect(0,y,getWidth(),8,8,8);g.setColor(TEAL);g.fillRoundRect(0,y,(int)(getWidth()*v),8,8,8);g.dispose();}}
+
+    private JScrollPane createScrollPage() {
+        JPanel page = new JPanel(new GridBagLayout());
+
+        page.setBackground(PAGE);
+
+        page.setBorder(
+            new EmptyBorder(42, 40, 48, 40)
+        );
+
+        GridBagConstraints constraints =
+            new GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = 0;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.anchor = GridBagConstraints.NORTHWEST;
+        constraints.weightx = 1.0;
+        constraints.insets = new Insets(0, 0, 24, 0);
+
+        page.add(createHeader(), constraints);
+
+        constraints.gridy = 1;
+        constraints.insets = new Insets(0, 0, 24, 0);
+
+        page.add(createTicketCard(), constraints);
+
+        constraints.gridy = 2;
+        constraints.weighty = 1.0;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.insets = new Insets(0, 0, 0, 0);
+
+        page.add(createProblemsCard(), constraints);
+        
+        JPanel spacer = new JPanel();
+        spacer.setOpaque(false);
+
+        constraints = new GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = 3;
+        constraints.weightx = 1.0;
+        constraints.weighty = 1.0;
+        constraints.fill = GridBagConstraints.BOTH;
+
+        page.add(spacer, constraints);
+
+        JScrollPane scroll = new JScrollPane(page);
+
+        scroll.setBorder(null);
+        scroll.getViewport().setBackground(PAGE);
+
+        scroll.setHorizontalScrollBarPolicy(
+            JScrollPane.HORIZONTAL_SCROLLBAR_NEVER
+        );
+
+        return scroll;
+    }
+
+private JPanel createHeader() {
+    JPanel panel = new JPanel(new GridBagLayout());
+
+    panel.setOpaque(false);
+
+    JButton btnBack = new JButton("← Back to Tickets");
+
+    btnBack.setFont(
+        new Font("Segoe UI", Font.BOLD, 14)
+    );
+
+    btnBack.setForeground(TEAL);
+    btnBack.setContentAreaFilled(false);
+    btnBack.setBorderPainted(false);
+    btnBack.setFocusPainted(false);
+
+    btnBack.setCursor(
+        Cursor.getPredefinedCursor(
+            Cursor.HAND_CURSOR
+        )
+    );
+
+    btnBack.addActionListener(
+        e -> go("ADMIN_TICKETS")
+    );
+
+    JLabel heading = new JLabel("Assign Ticket");
+
+    heading.setFont(
+        new Font("Segoe UI", Font.BOLD, 36)
+    );
+
+    heading.setForeground(INK);
+
+    JLabel subtitle = new JLabel(
+        "Assign a technician to each unassigned problem."
+    );
+
+    subtitle.setFont(
+        new Font("Segoe UI", Font.PLAIN, 17)
+    );
+
+    subtitle.setForeground(MUTED);
+
+    GridBagConstraints constraints =
+        new GridBagConstraints();
+
+    constraints.gridx = 0;
+    constraints.gridy = 0;
+    constraints.anchor = GridBagConstraints.WEST;
+    constraints.insets = new Insets(0, 0, 14, 0);
+
+    panel.add(btnBack, constraints);
+
+    constraints = new GridBagConstraints();
+
+    constraints.gridx = 0;
+    constraints.gridy = 1;
+    constraints.fill = GridBagConstraints.HORIZONTAL;
+    constraints.anchor = GridBagConstraints.WEST;
+    constraints.weightx = 1.0;
+
+    panel.add(heading, constraints);
+
+    constraints.gridy = 2;
+    constraints.insets = new Insets(4, 0, 0, 0);
+
+    panel.add(subtitle, constraints);
+
+    return panel;
+}
+
+private JPanel createTicketCard() {
+    JPanel card = new JPanel(new GridBagLayout());
+
+    card.setBackground(Color.WHITE);
+
+    card.setBorder(
+        BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(
+                new Color(226, 232, 240)
+            ),
+            new EmptyBorder(26, 28, 26, 28)
+        )
+    );
+
+    JLabel ticketLabel = new JLabel("Ticket");
+
+    ticketLabel.setFont(BOLD);
+    ticketLabel.setForeground(MUTED);
+
+    lblTitle.setFont(
+        new Font("Segoe UI", Font.BOLD, 24)
+    );
+
+    lblTitle.setForeground(INK);
+
+    lblDetails.setFont(BODY);
+    lblDetails.setForeground(MUTED);
+
+    lblSummary.setFont(BODY);
+    lblSummary.setForeground(MUTED);
+
+    GridBagConstraints constraints =
+        new GridBagConstraints();
+
+    constraints.gridx = 0;
+    constraints.gridy = 0;
+    constraints.fill = GridBagConstraints.HORIZONTAL;
+    constraints.weightx = 1.0;
+    constraints.anchor = GridBagConstraints.WEST;
+    constraints.insets = new Insets(0, 0, 8, 0);
+
+    card.add(ticketLabel, constraints);
+
+    constraints.gridy = 1;
+    constraints.insets = new Insets(0, 0, 5, 0);
+
+    card.add(lblTitle, constraints);
+
+    constraints.gridy = 2;
+    constraints.insets = new Insets(0, 0, 8, 0);
+
+    card.add(lblDetails, constraints);
+
+    constraints.gridy = 3;
+    constraints.insets = new Insets(0, 0, 0, 0);
+
+    card.add(lblSummary, constraints);
+
+    return card;
+}
+
+    private JPanel createProblemsCard() {
+        JPanel card = new JPanel(new GridBagLayout());
+
+        card.setBackground(Color.WHITE);
+
+        card.setBorder(
+            BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(
+                    new Color(226, 232, 240)
+                ),
+                new EmptyBorder(26, 28, 26, 28)
+            )
+        );
+
+        JLabel heading = new JLabel(
+            "Unassigned Problems"
+        );
+
+        heading.setFont(
+            new Font("Segoe UI", Font.BOLD, 22)
+        );
+
+        heading.setForeground(INK);
+
+        JLabel subtitle = new JLabel(
+            "Choose a technician, then save assignments."
+        );
+
+        subtitle.setFont(BODY);
+        subtitle.setForeground(MUTED);
+
+        GridBagConstraints constraints =
+            new GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = 0;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.anchor = GridBagConstraints.WEST;
+        constraints.weightx = 1.0;
+
+        card.add(heading, constraints);
+
+        constraints.gridy = 1;
+        constraints.insets = new Insets(4, 0, 18, 0);
+
+        card.add(subtitle, constraints);
+
+        JSeparator separator = new JSeparator();
+
+        constraints.gridy = 2;
+        constraints.insets = new Insets(0, 0, 18, 0);
+
+        card.add(separator, constraints);
+
+        pnlProblems.setBackground(Color.WHITE);
+
+        constraints.gridy = 3;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.insets = new Insets(0, 0, 20, 0);
+
+        card.add(pnlProblems, constraints);
+
+        JButton btnSave =
+            new JButton("Save assignments");
+
+        btnSave.setFont(BOLD);
+        btnSave.setForeground(Color.WHITE);
+        btnSave.setBackground(TEAL);
+        btnSave.setFocusPainted(false);
+
+        btnSave.setCursor(
+            Cursor.getPredefinedCursor(
+                Cursor.HAND_CURSOR
+            )
+        );
+
+        btnSave.addActionListener(
+            e -> saveAssignments()
+        );
+
+        constraints.gridy = 4;
+        constraints.fill = GridBagConstraints.NONE;
+        constraints.anchor = GridBagConstraints.WEST;
+        constraints.insets = new Insets(0, 0, 10, 0);
+
+        card.add(btnSave, constraints);
+
+        lblNotice.setFont(BODY);
+        lblNotice.setForeground(TEAL);
+
+        constraints.gridy = 5;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.insets = new Insets(0, 0, 0, 0);
+
+        card.add(lblNotice, constraints);
+
+        return card;
+    }
+
+    private void loadTickets() {
+        loadingTickets = true;
+
+        cbTickets.removeAllItems();
+
+        String sql = """
+            SELECT
+                t.ticket_id,
+                t.title
+            FROM ticket t
+            WHERE EXISTS (
+                SELECT 1
+                FROM ticket_problem tp
+                JOIN problem_status ps
+                    ON ps.problem_status_id =
+                       tp.problem_status_id
+                WHERE tp.ticket_id = t.ticket_id
+                  AND LOWER(ps.status_name) <> 'resolved'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM ticket_assignment ta
+                      WHERE ta.ticket_problem_id =
+                        tp.ticket_problem_id
+                    AND ta.unassigned_at IS NULL
+                  )
+            )
+            ORDER BY t.date_created ASC
+            """;
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(sql);
+            ResultSet result = statement.executeQuery()
+        ) {
+            while (result.next()) {
+                int ticketId =
+                    result.getInt("ticket_id");
+
+                cbTickets.addItem(
+                    new TicketChoice(
+                        ticketId,
+                        "#" + ticketId
+                        + " · "
+                        + result.getString("title")
+                    )
+                );
+            }
+
+        } catch (SQLException e) {
+            lblNotice.setForeground(
+                new Color(180, 35, 24)
+            );
+
+            lblNotice.setText(
+                "Could not load tickets: "
+                + e.getMessage()
+            );
+
+            e.printStackTrace();
+        } finally {
+            if (preferredTicketId != -1) {
+                selectPreferredTicket();
+            } else {
+                cbTickets.setSelectedItem(null);
+            }
+
+            loadingTickets = false;
+        }
+
+        loadSelectedTicket();
+    }
+
+    private void loadSelectedTicket() {
+        TicketChoice selected =
+            (TicketChoice) cbTickets.getSelectedItem();
+
+        pnlProblems.removeAll();
+        technicianBoxes.clear();
+
+        if (selected == null) {
+            lblTitle.setText(
+                "No tickets need assignment"
+            );
+
+            lblDetails.setText("");
+
+            lblSummary.setText(
+                "All reported problems are assigned."
+            );
+
+            pnlProblems.revalidate();
+            pnlProblems.repaint();
+
+            return;
+        }
+
+        int ticketId = selected.getTicketId();
+
+        loadTicketInformation(ticketId);
+        loadUnassignedProblems(ticketId);
+
+        pnlProblems.revalidate();
+        pnlProblems.repaint();
+    }
+
+    private void loadTicketInformation(int ticketId) {
+        String sql = """
+            SELECT
+                t.title,
+                a.first_name,
+                a.last_name,
+                b.building_name,
+                f.floor_name,
+                r.room_name,
+                priority.priority_name
+            FROM ticket t
+            JOIN account a
+                ON a.account_id =
+                   t.requester_account_id
+            JOIN location l
+                ON l.location_id = t.location_id
+            JOIN building b
+                ON b.building_id = l.building_id
+            JOIN floor f
+                ON f.floor_id = l.floor_id
+            JOIN room r
+                ON r.room_id = l.room_id
+            JOIN ticket_priority priority
+                ON priority.ticket_priority_id =
+                   t.ticket_priority_id
+            WHERE t.ticket_id = ?
+            """;
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(sql)
+        ) {
+            statement.setInt(1, ticketId);
+
+            try (ResultSet result =
+                    statement.executeQuery()) {
+
+                if (result.next()) {
+                    lblTitle.setText(
+                        result.getString("title")
+                    );
+
+                    lblDetails.setText(
+                        "#" + ticketId
+                        + " · "
+                        + result.getString("building_name")
+                        + " · "
+                        + result.getString("floor_name")
+                        + " · "
+                        + result.getString("room_name")
+                    );
+
+                    lblSummary.setText(
+                        "Requester: "
+                        + result.getString("first_name")
+                        + " "
+                        + result.getString("last_name")
+                        + " · "
+                        + result.getString("priority_name")
+                        + " priority"
+                    );
+                }
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private List<TechnicianChoice> loadTechnicians() {
+        List<TechnicianChoice> technicians =
+            new ArrayList<>();
+
+        technicians.add(
+            new TechnicianChoice(
+                -1,
+                "Choose a technician"
+            )
+        );
+
+        String sql = """
+            SELECT
+                a.account_id,
+                a.first_name,
+                a.last_name,
+                COUNT(ta.ticket_assignment_id)
+                    AS active_problems
+            FROM account a
+            JOIN `role` r
+                ON r.role_id = a.role_id
+            LEFT JOIN ticket_assignment ta
+                ON ta.technician_account_id =
+                   a.account_id
+               AND ta.unassigned_at IS NULL
+            WHERE r.role_name = 'Technician'
+              AND a.is_active = 1
+            GROUP BY
+                a.account_id,
+                a.first_name,
+                a.last_name
+            ORDER BY
+                active_problems,
+                a.last_name,
+                a.first_name
+            """;
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(sql);
+            ResultSet result = statement.executeQuery()
+        ) {
+            while (result.next()) {
+                technicians.add(
+                    new TechnicianChoice(
+                        result.getInt("account_id"),
+                        result.getString("first_name")
+                        + " "
+                        + result.getString("last_name")
+                        + " ("
+                        + result.getInt("active_problems")
+                        + " active)"
+                    )
+                );
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        return technicians;
+    }
+
+    private void loadUnassignedProblems(int ticketId) {
+        List<TechnicianChoice> technicians =
+            loadTechnicians();
+
+        String sql = """
+            SELECT
+                tp.ticket_problem_id,
+                pt.problem_name,
+                pc.category_name,
+                tp.problem_description
+            FROM ticket_problem tp
+            JOIN problem_type pt
+                ON pt.problem_type_id =
+                   tp.problem_type_id
+            JOIN problem_category pc
+                ON pc.problem_category_id =
+                   pt.problem_category_id
+            JOIN problem_status ps
+                ON ps.problem_status_id =
+                   tp.problem_status_id
+            WHERE tp.ticket_id = ?
+              AND LOWER(ps.status_name) <> 'resolved'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM ticket_assignment ta
+                  WHERE ta.ticket_problem_id =
+                        tp.ticket_problem_id
+                    AND ta.unassigned_at IS NULL
+              )
+            ORDER BY tp.ticket_problem_id
+            """;
+
+        int row = 0;
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(sql)
+        ) {
+            statement.setInt(1, ticketId);
+
+            try (ResultSet result =
+                    statement.executeQuery()) {
+
+                while (result.next()) {
+                    int ticketProblemId =
+                        result.getInt(
+                            "ticket_problem_id"
+                        );
+
+                    JPanel problemPanel =
+                        new JPanel(new GridBagLayout());
+
+                    problemPanel.setBackground(
+                        new Color(250, 252, 253)
+                    );
+
+                    problemPanel.setBorder(
+                        BorderFactory.createEmptyBorder(
+                            16, 16, 16, 16
+                        )
+                    );
+
+                    JLabel title = new JLabel(
+                        result.getString("problem_name")
+                    );
+
+                    title.setFont(BOLD);
+                    title.setForeground(INK);
+
+                    JLabel details = new JLabel(
+                        "<html>"
+                        + result.getString(
+                            "category_name"
+                        )
+                        + "<br>"
+                        + safeText(
+                            result.getString(
+                                "problem_description"
+                            )
+                        )
+                        + "</html>"
+                    );
+
+                    details.setFont(BODY);
+                    details.setForeground(MUTED);
+
+                    JComboBox<TechnicianChoice> cbTechnician =
+                        new JComboBox<>();
+
+                    for (TechnicianChoice technician :
+                            technicians) {
+                        cbTechnician.addItem(technician);
+                    }
+
+                    cbTechnician.setPreferredSize(
+                        new Dimension(300, 48)
+                    );
+
+                    GridBagConstraints constraints =
+                        new GridBagConstraints();
+
+                    constraints.gridx = 0;
+                    constraints.gridy = 0;
+                    constraints.fill =
+                        GridBagConstraints.HORIZONTAL;
+                    constraints.anchor =
+                        GridBagConstraints.WEST;
+                    constraints.weightx = 1.0;
+
+                    problemPanel.add(title, constraints);
+
+                    constraints.gridy = 1;
+                    constraints.insets =
+                        new Insets(4, 0, 0, 14);
+
+                    problemPanel.add(
+                        details,
+                        constraints
+                    );
+
+                    constraints.gridx = 1;
+                    constraints.gridy = 0;
+                    constraints.gridheight = 2;
+                    constraints.fill =
+                        GridBagConstraints.NONE;
+                    constraints.anchor =
+                        GridBagConstraints.EAST;
+                    constraints.weightx = 0.0;
+                    constraints.insets =
+                        new Insets(0, 16, 0, 0);
+
+                    problemPanel.add(
+                        cbTechnician,
+                        constraints
+                    );
+
+                    GridBagConstraints rowConstraints =
+                        new GridBagConstraints();
+
+                    rowConstraints.gridx = 0;
+                    rowConstraints.gridy = row++;
+                    rowConstraints.fill =
+                        GridBagConstraints.HORIZONTAL;
+                    rowConstraints.anchor =
+                        GridBagConstraints.NORTHWEST;
+                    rowConstraints.weightx = 1.0;
+                    rowConstraints.insets =
+                        new Insets(0, 0, 12, 0);
+
+                    pnlProblems.add(
+                        problemPanel,
+                        rowConstraints
+                    );
+
+                    technicianBoxes.put(
+                        ticketProblemId,
+                        cbTechnician
+                    );
+                }
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        if (row == 0) {
+            JLabel emptyLabel = new JLabel(
+                "All problems on this ticket are assigned."
+            );
+
+            emptyLabel.setForeground(MUTED);
+
+            pnlProblems.add(emptyLabel);
+        }
+    }
+
+    private void saveAssignments() {
+        if (technicianBoxes.isEmpty()) {
+            lblNotice.setForeground(MUTED);
+
+            lblNotice.setText(
+                "There are no unassigned problems to save."
+            );
+
+            return;
+        }
+
+        int administratorId =
+            UserSession.getAccountId();
+
+        TicketChoice selectedTicket =
+            (TicketChoice) cbTickets.getSelectedItem();
+
+        if (administratorId == -1
+                || selectedTicket == null) {
+            lblNotice.setForeground(
+                new Color(180, 35, 24)
+            );
+
+            lblNotice.setText(
+                "Please sign in again."
+            );
+
+            return;
+        }
+
+        int selectedCount = 0;
+
+        for (JComboBox<TechnicianChoice> comboBox :
+                technicianBoxes.values()) {
+
+            TechnicianChoice technician =
+                (TechnicianChoice)
+                    comboBox.getSelectedItem();
+
+            if (technician != null
+                    && technician.getAccountId() != -1) {
+                selectedCount++;
+            }
+        }
+
+        if (selectedCount == 0) {
+            lblNotice.setForeground(
+                new Color(180, 35, 24)
+            );
+
+            lblNotice.setText(
+                "Choose at least one technician."
+            );
+
+            return;
+        }
+
+        try (Connection connection = openConnection()) {
+            connection.setAutoCommit(false);
+
+            try {
+                for (
+                    Map.Entry<
+                        Integer,
+                        JComboBox<TechnicianChoice>
+                    > entry : technicianBoxes.entrySet()
+                ) {
+                    TechnicianChoice technician =
+                        (TechnicianChoice)
+                            entry.getValue()
+                                .getSelectedItem();
+
+                    if (technician == null
+                            || technician.getAccountId() == -1) {
+                        continue;
+                    }
+
+                    String assignmentSql = """
+                        INSERT INTO ticket_assignment (
+                            ticket_problem_id,
+                            technician_account_id,
+                            assigned_by_account_id,
+                            assigned_at
+                        )
+                        VALUES (?, ?, ?, NOW())
+                        """;
+
+                    try (
+                        PreparedStatement statement =
+                            connection.prepareStatement(
+                                assignmentSql
+                            )
+                    ) {
+                        statement.setInt(
+                            1,
+                            entry.getKey()
+                        );
+
+                        statement.setInt(
+                            2,
+                            technician.getAccountId()
+                        );
+
+                        statement.setInt(
+                            3,
+                            administratorId
+                        );
+
+                        statement.executeUpdate();
+                        
+                        NotificationService.notifyAccount(
+                            technician.getAccountId(),
+                            selectedTicket.getTicketId(),
+                            "You were assigned to ticket #"
+                            + selectedTicket.getTicketId()
+                            + ": "
+                            + selectedTicket.toString()
+                        );
+                    }
+
+                    int inProgressStatusId =
+                        findStatusId(
+                            connection,
+                            "problem_status",
+                            "problem_status_id",
+                            "In Progress"
+                        );
+
+                    try (
+                        PreparedStatement statement =
+                            connection.prepareStatement(
+                                """
+                                UPDATE ticket_problem
+                                SET problem_status_id = ?
+                                WHERE ticket_problem_id = ?
+                                """
+                            )
+                    ) {
+                        statement.setInt(
+                            1,
+                            inProgressStatusId
+                        );
+
+                        statement.setInt(
+                            2,
+                            entry.getKey()
+                        );
+
+                        statement.executeUpdate();
+                    }
+                }
+
+                int oldTicketStatusId =
+                    findCurrentTicketStatusId(
+                        connection,
+                        selectedTicket.getTicketId()
+                    );
+
+                int inProgressTicketStatusId =
+                    findStatusId(
+                        connection,
+                        "ticket_status",
+                        "ticket_status_id",
+                        "In Progress"
+                    );
+
+                try (
+                    PreparedStatement statement =
+                        connection.prepareStatement(
+                            """
+                            UPDATE ticket
+                            SET ticket_status_id = ?,
+                                updated_at = NOW()
+                            WHERE ticket_id = ?
+                            """
+                        )
+                ) {
+                    statement.setInt(
+                        1,
+                        inProgressTicketStatusId
+                    );
+
+                    statement.setInt(
+                        2,
+                        selectedTicket.getTicketId()
+                    );
+
+                    statement.executeUpdate();
+                }
+
+                if (oldTicketStatusId
+                        != inProgressTicketStatusId) {
+
+                    try (
+                        PreparedStatement statement =
+                            connection.prepareStatement(
+                                """
+                                INSERT INTO ticket_history (
+                                    ticket_id,
+                                    changed_by_account_id,
+                                    old_ticket_status_id,
+                                    new_ticket_status_id,
+                                    resolution_note,
+                                    changed_at
+                                )
+                                VALUES (?, ?, ?, ?, ?, NOW())
+                                """
+                            )
+                    ) {
+                        statement.setInt(
+                            1,
+                            selectedTicket.getTicketId()
+                        );
+
+                        statement.setInt(
+                            2,
+                            administratorId
+                        );
+
+                        statement.setInt(
+                            3,
+                            oldTicketStatusId
+                        );
+
+                        statement.setInt(
+                            4,
+                            inProgressTicketStatusId
+                        );
+
+                        statement.setString(
+                            5,
+                            "Technician assignment saved."
+                        );
+
+                        statement.executeUpdate();
+                    }
+                }
+
+                connection.commit();
+
+                lblNotice.setForeground(TEAL);
+
+                lblNotice.setText(
+                    "Assignments saved. "
+                    + "Assigned problems are now In Progress."
+                );
+
+                loadTickets();
+
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+
+        } catch (SQLException e) {
+            lblNotice.setForeground(
+                new Color(180, 35, 24)
+            );
+
+            lblNotice.setText(
+                "Could not save assignments: "
+                + e.getMessage()
+            );
+
+            e.printStackTrace();
+        }
+    }
+
+    private int findStatusId(
+            Connection connection,
+            String table,
+            String idColumn,
+            String statusName
+    ) throws SQLException {
+
+        String sql =
+            "SELECT " + idColumn
+            + " FROM " + table
+            + " WHERE status_name = ?";
+
+        try (
+            PreparedStatement statement =
+                connection.prepareStatement(sql)
+        ) {
+            statement.setString(1, statusName);
+
+            try (ResultSet result =
+                    statement.executeQuery()) {
+
+                if (result.next()) {
+                    return result.getInt(idColumn);
+                }
+            }
+        }
+
+        throw new SQLException(
+            "Missing status: " + statusName
+        );
+    }
+    
+private void refreshFooterProfile() {
+    if (footerAvatar == null) {
+        return;
+    }
+
+    footerAvatar.setText(UserSession.getInitials());
+    footerName.setText(UserSession.getFullName());
+    footerRole.setText(UserSession.getRoleName());
+
+    footerAvatar.repaint();
+    footerName.repaint();
+    footerRole.repaint();
+}
+
+    private int findCurrentTicketStatusId(
+            Connection connection,
+            int ticketId
+    ) throws SQLException {
+
+        String sql = """
+            SELECT ticket_status_id
+            FROM ticket
+            WHERE ticket_id = ?
+            """;
+
+        try (
+            PreparedStatement statement =
+                connection.prepareStatement(sql)
+        ) {
+            statement.setInt(1, ticketId);
+
+            try (ResultSet result =
+                    statement.executeQuery()) {
+
+                if (result.next()) {
+                    return result.getInt(
+                        "ticket_status_id"
+                    );
+                }
+            }
+        }
+
+        throw new SQLException(
+            "Ticket was not found."
+        );
+    }
+
+    private String safeText(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return "No extra problem details.";
+        }
+
+        return text;
+    }
+
+    private JPanel createSidebar() {
+        JPanel side = new JPanel(new GridBagLayout());
+
+        side.setBackground(NAVY);
+
+        side.setBorder(
+            new EmptyBorder(24, 18, 22, 18)
+        );
+
+        JPanel brand = new JPanel(
+            new java.awt.FlowLayout(
+                java.awt.FlowLayout.LEFT,
+                12,
+                0
+            )
+        );
+
+        brand.setOpaque(false);
+
+        JLabel logo = new JLabel();
+
+        loadLogoIcon(
+            "/resolvo/assets/resolvo_icon_white.png",
+            logo,
+            42
+        );
+
+        JLabel brandName = new JLabel("Resolvo");
+
+        brandName.setFont(
+            new Font("Segoe UI", Font.BOLD, 22)
+        );
+
+        brandName.setForeground(Color.WHITE);
+
+        brand.add(logo);
+        brand.add(brandName);
+        
+        GridBagConstraints constraints =
+            new GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = 0;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.anchor = GridBagConstraints.NORTHWEST;
+        constraints.weightx = 1.0;
+        constraints.insets = new Insets(0, 6, 42, 6);
+
+        side.add(brand, constraints);
+
+        JButton dashboard =
+            createNavButton(
+                "Dashboard",
+                "/resolvo/assets/dashboard.png",
+                false
+            );
+
+        dashboard.addActionListener(
+            e -> go("ADMIN_DASHBOARD")
+        );
+
+        constraints.gridy = 1;
+        constraints.insets = new Insets(0, 0, 7, 0);
+
+        side.add(dashboard, constraints);
+
+        JButton tickets =
+            createNavButton(
+                "Tickets",
+                "/resolvo/assets/my_tickets_selected.png",
+                false
+            );
+        tickets.addActionListener(
+            e -> go("ADMIN_TICKETS")
+        );
+
+        constraints.gridy = 2;
+
+        side.add(tickets, constraints);
+
+        JButton users =
+            createNavButton(
+                "Users",
+                "/resolvo/assets/users.png",
+                false
+            );
+
+        users.addActionListener(
+            e -> go("ADMIN_USERS")
+        );
+
+        constraints.gridy = 3;
+
+        side.add(users, constraints);
+        
+JButton locations =
+    createNavButton(
+        "Locations",
+        "/resolvo/assets/new_ticket.png",
+        false
+    );
+
+locations.addActionListener(
+    e -> go("ADMIN_LOCATIONS")
+);
+
+constraints.gridy = 4;
+
+side.add(locations, constraints);
+
+        JPanel footer = new JPanel(
+            new GridBagLayout()
+        );
+
+        footer.setOpaque(false);
+
+        JSeparator separator = new JSeparator();
+
+        separator.setForeground(
+            new Color(41, 65, 91)
+        );
+
+        GridBagConstraints footerConstraints =
+            new GridBagConstraints();
+
+        footerConstraints.gridx = 0;
+        footerConstraints.gridy = 0;
+        footerConstraints.gridwidth = 2;
+        footerConstraints.fill =
+            GridBagConstraints.HORIZONTAL;
+        footerConstraints.weightx = 1.0;
+        footerConstraints.insets =
+            new Insets(0, 0, 18, 0);
+
+        footer.add(separator, footerConstraints);
+
+        footerAvatar = new JLabel();
+
+        footerAvatar.setFont(
+            new Font("Segoe UI", Font.BOLD, 13)
+        );
+
+        footerAvatar.setForeground(Color.WHITE);
+        footerAvatar.setOpaque(true);
+
+        footerAvatar.setBackground(
+            new Color(42, 68, 97)
+        );
+
+        footerAvatar.setHorizontalAlignment(
+            SwingConstants.CENTER
+        );
+
+        footerAvatar.setPreferredSize(
+            new Dimension(42, 42)
+        );
+
+        footerConstraints.gridx = 0;
+        footerConstraints.gridy = 1;
+        footerConstraints.gridwidth = 1;
+        footerConstraints.fill = GridBagConstraints.NONE;
+        footerConstraints.insets =
+            new Insets(0, 0, 0, 12);
+
+        footer.add(footerAvatar, footerConstraints);
+
+        JPanel user = new JPanel(
+            new GridBagLayout()
+        );
+
+        user.setOpaque(false);
+
+        footerName = new JLabel();
+
+        footerName.setFont(BOLD);
+        footerName.setForeground(Color.WHITE);
+
+        footerRole = new JLabel();
+
+        footerRole.setFont(BODY);
+
+        footerRole.setForeground(
+            new Color(172, 186, 202)
+        );
+
+        GridBagConstraints userConstraints =
+            new GridBagConstraints();
+
+        userConstraints.gridx = 0;
+        userConstraints.gridy = 0;
+        userConstraints.anchor =
+            GridBagConstraints.WEST;
+
+        user.add(footerName, userConstraints);
+
+        userConstraints.gridy = 1;
+        userConstraints.insets =
+            new Insets(2, 0, 0, 0);
+
+        user.add(footerRole, userConstraints);
+
+        footerConstraints.gridx = 1;
+        footerConstraints.gridy = 1;
+        footerConstraints.fill =
+            GridBagConstraints.HORIZONTAL;
+        footerConstraints.weightx = 1.0;
+        footerConstraints.insets =
+            new Insets(0, 0, 0, 0);
+
+        footer.add(user, footerConstraints);
+
+        constraints.gridy = 5;
+        constraints.weighty = 1.0;
+        constraints.anchor =
+            GridBagConstraints.SOUTHWEST;
+        constraints.insets = new Insets(0, 6, 0, 6);
+
+        side.add(footer, constraints);
+
+        return side;
+    }
+
+private JButton createNavButton(
+        String text,
+        String iconPath,
+        boolean selected
+) {
+    JButton button = new JButton(text);
+
+    button.setFont(
+        new Font(
+            "Segoe UI",
+            selected ? Font.BOLD : Font.PLAIN,
+            16
+        )
+    );
+
+    button.setForeground(
+        selected
+            ? Color.WHITE
+            : new Color(184, 198, 212)
+    );
+
+    button.setBackground(
+        selected ? ACTIVE : NAVY
+    );
+
+    button.setContentAreaFilled(selected);
+    button.setBorderPainted(false);
+    button.setFocusPainted(false);
+
+    button.setHorizontalAlignment(
+        SwingConstants.LEFT
+    );
+
+    button.setIconTextGap(12);
+
+    button.setBorder(
+        new EmptyBorder(0, 16, 0, 10)
+    );
+
+    button.setPreferredSize(
+        new Dimension(196, 50)
+    );
+
+    button.setCursor(
+        Cursor.getPredefinedCursor(
+            Cursor.HAND_CURSOR
+        )
+    );
+
+    loadNavIcon(iconPath, button, 20);
+
+    return button;
+}
+
+private void loadNavIcon(
+        String iconPath,
+        JButton button,
+        int size
+) {
+    java.net.URL iconUrl =
+        getClass().getResource(iconPath);
+
+    if (iconUrl == null) {
+        return;
+    }
+
+    javax.swing.ImageIcon original =
+        new javax.swing.ImageIcon(iconUrl);
+
+    java.awt.Image resized =
+        original.getImage().getScaledInstance(
+            size,
+            size,
+            java.awt.Image.SCALE_SMOOTH
+        );
+
+    button.setIcon(
+        new javax.swing.ImageIcon(resized)
+    );
+}
+
+private void loadLogoIcon(
+        String iconPath,
+        JLabel label,
+        int size
+) {
+    java.net.URL iconUrl =
+        getClass().getResource(iconPath);
+
+    if (iconUrl == null) {
+        return;
+    }
+
+    javax.swing.ImageIcon original =
+        new javax.swing.ImageIcon(iconUrl);
+
+    java.awt.Image resized =
+        original.getImage().getScaledInstance(
+            size,
+            size,
+            java.awt.Image.SCALE_SMOOTH
+        );
+
+    label.setIcon(
+        new javax.swing.ImageIcon(resized)
+    );
+}
+
+    private void go(String pageName) {
+        Window window =
+            SwingUtilities.getWindowAncestor(this);
+
+        if (window instanceof MainFrame) {
+            ((MainFrame) window).showPage(pageName);
+        }
+    }
 }

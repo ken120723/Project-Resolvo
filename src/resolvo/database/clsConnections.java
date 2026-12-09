@@ -12,26 +12,23 @@ import java.sql.*;
  * @author acer
  */
 public class clsConnections {
-    private String DBDriver="com.mysql.jdbc.Driver";
-    
-    public Connection setConnection(Connection conn, String DBUsername,String DBPassword)
-    {
-        try
-        {
-            Class.forName(DBDriver);
-            conn=DriverManager.getConnection("jdbc:mysql://localhost:3306/resolvo_db","root","");
+    private static final String DB_DRIVER = "com.mysql.cj.jdbc.Driver";
+
+    public Connection setConnection() {
+        try {
+            Class.forName(DB_DRIVER);
+            return DriverManager.getConnection(
+                DatabaseConfig.getUrl(),
+                DatabaseConfig.getUser(),
+                DatabaseConfig.getPassword()
+            );
+        } catch (ClassNotFoundException e) {
+            System.err.println("Failed to load the MySQL database driver.");
+        } catch (SQLException e) {
+            System.err.println("Could not connect to the database: " + e.getMessage());
         }
-        catch(ClassNotFoundException e)
-        {
-            System.err.println("Failed to load database driver.");
-        }
-        catch(SQLException e)
-        {
-           System.err.println("Error SQL"); 
-        }
-        
-        
-        return conn;
+
+        return null;
     }
     
 }

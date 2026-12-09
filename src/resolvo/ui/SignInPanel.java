@@ -15,6 +15,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import resolvo.database.UserSession;
 
 public class SignInPanel extends javax.swing.JPanel {
 
@@ -397,19 +398,23 @@ public class SignInPanel extends javax.swing.JPanel {
         }
 
         String sql = """
-            SELECT a.account_id, r.role_name
+            SELECT
+                a.account_id,
+                a.first_name,
+                a.last_name,
+                r.role_name
             FROM account a
             JOIN `role` r ON r.role_id = a.role_id
             WHERE a.email = ?
-                AND a.password_hash = MD5(?)
-                AND a.is_active = 1
+              AND a.password_hash = MD5(?)
+              AND a.is_active = 1
             """;
         
         String roleName = null;
         int accountId = 0;
         
         try (
-            Connection conn = new clsConnections().setConnection(null, "root", "");
+            Connection conn = new clsConnections().setConnection();
             PreparedStatement statement = conn.prepareStatement(sql)
         ) {
             statement.setString(1, email);
@@ -424,6 +429,12 @@ public class SignInPanel extends javax.swing.JPanel {
                 
                 roleName = result.getString("role_name");
                 accountId = result.getInt("account_id");
+                UserSession.signIn(
+                    accountId,
+                    result.getString("first_name"),
+                    result.getString("last_name"),
+                    result.getString("role_name")
+                );
             }
 
         } catch (SQLException e) {
