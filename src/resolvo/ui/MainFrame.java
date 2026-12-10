@@ -29,6 +29,9 @@ public class MainFrame extends javax.swing.JFrame {
     private JMenu adminMenu;
     private JButton btnNotifications;
     private JButton btnLogout;
+    private final SignInPanel signInPanel;
+    
+    private final ChangeTemporaryPasswordPanel changeTemporaryPasswordPanel;
     
     private AdministratorTicketDetailsPanel
         administratorTicketDetailsPanel;
@@ -51,8 +54,17 @@ public class MainFrame extends javax.swing.JFrame {
         setLocationRelativeTo(null);
 
         pnlCards.setLayout(cards);
+        
+        changeTemporaryPasswordPanel =
+            new ChangeTemporaryPasswordPanel();
 
-        pnlCards.add(new SignInPanel(), "SIGN_IN");
+        pnlCards.add(
+            changeTemporaryPasswordPanel,
+            "CHANGE_TEMPORARY_PASSWORD"
+        );
+
+        signInPanel = new SignInPanel();
+        pnlCards.add(signInPanel, "SIGN_IN");
         pnlCards.add(new CreateAccountPanel(), "CREATE_ACCOUNT");
         pnlCards.add(new RequesterMyTicketsPanel(), "REQUESTER_TICKETS");
         pnlCards.add(new RequesterTicketDetailsPanel(), "REQUESTER_DETAIL_TICKET");
@@ -143,6 +155,14 @@ public class MainFrame extends javax.swing.JFrame {
         administratorAssignPanel;
     
     public void showPage(String pageName) {
+        if (UserSession.mustChangePassword()
+                && !"CHANGE_TEMPORARY_PASSWORD".equals(pageName)) {
+
+            refreshTopNavigation();
+            cards.show(pnlCards, "CHANGE_TEMPORARY_PASSWORD");
+            return;
+        }
+        
         String role = UserSession.getRoleName();
 
         boolean isAdministrator =
@@ -157,6 +177,18 @@ public class MainFrame extends javax.swing.JFrame {
 
         cards.show(pnlCards, pageName);
     }
+    
+public void openHomePage() {
+    String role = UserSession.getRoleName();
+
+    if ("Requester".equalsIgnoreCase(role)) {
+        showPage("REQUESTER_TICKETS");
+    } else if ("Technician".equalsIgnoreCase(role)) {
+        showPage("TECHNICIAN_TICKETS");
+    } else if ("Administrator".equalsIgnoreCase(role)) {
+        showPage("ADMIN_DASHBOARD");
+    }
+}
     
     public void openAssignmentForTicket(int ticketId) {
         if (administratorAssignPanel == null) {
@@ -220,6 +252,8 @@ public void openTicketDetails(int ticketId) {
 
 private void logOut() {
     UserSession.clear();
+    signInPanel.resetForm();
+    changeTemporaryPasswordPanel.resetForm();
     refreshTopNavigation();
     cards.show(pnlCards, "SIGN_IN");
 }

@@ -2,6 +2,7 @@ package resolvo.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -97,25 +98,15 @@ public class NotificationPanel extends JPanel {
 
         JLabel title = new JLabel("Notifications");
         
-        JButton btnBack = new JButton("← Back");
-
-btnBack.setFont(
-    new Font("Segoe UI", Font.BOLD, 14)
-);
-
-btnBack.setForeground(
-    new Color(13, 123, 125)
-);
-
-btnBack.setContentAreaFilled(false);
-btnBack.setBorderPainted(false);
-btnBack.setFocusPainted(false);
-
-btnBack.setCursor(
-    new java.awt.Cursor(
-        java.awt.Cursor.HAND_CURSOR
-    )
-);
+        JButton btnBack = new JButton();
+        
+        loadIconButton("/resolvo/assets/arrow_back.png", btnBack, 40);
+        
+        btnBack.setCursor(
+        Cursor.getPredefinedCursor(
+            Cursor.HAND_CURSOR
+            )
+        );
 
 btnBack.addActionListener(
     e -> goBackToHome()
@@ -353,6 +344,37 @@ constraints.gridy = 1;
         );
 
         return scroll;
+    }
+    
+    public void loadIconButton(String filePath, JButton button, int size){
+        java.net.URL iconUrl = getClass().getResource(
+            filePath
+        );
+        
+        if (iconUrl == null) {
+            return;
+        }
+        
+        javax.swing.ImageIcon original = new javax.swing.ImageIcon(iconUrl);
+        
+        int maxWidth = size;
+        int maxHeight = size;
+
+        double scale = Math.min(
+            (double) maxWidth / original.getIconWidth(),
+            (double) maxHeight / original.getIconHeight()
+        );
+
+        int width = (int) (original.getIconWidth() * scale);
+        int height = (int) (original.getIconHeight() * scale);
+
+        java.awt.Image resized = original.getImage().getScaledInstance(
+            width,
+            height,
+            java.awt.Image.SCALE_SMOOTH
+        );
+        
+        button.setIcon(new javax.swing.ImageIcon(resized));
     }
     
     private void goBackToHome() {

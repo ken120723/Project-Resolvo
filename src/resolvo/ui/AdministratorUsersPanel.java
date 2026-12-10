@@ -975,7 +975,31 @@ public class AdministratorUsersPanel extends JPanel {
 
         JComboBox<Choice> departmentBox =
             new JComboBox<>();
-
+        
+        txtFirstName.addActionListener(event ->
+            txtLastName.requestFocusInWindow()
+        );
+        
+        txtLastName.addActionListener(event ->
+            txtEmail.requestFocusInWindow()
+        );
+        
+        txtEmail.addActionListener(event ->
+            txtPhone.requestFocusInWindow()
+        );
+        
+        txtPhone.addActionListener(event ->
+            roleBox.requestFocusInWindow()
+        );
+        
+        roleBox.addActionListener(event ->
+            departmentBox.requestFocusInWindow()
+        );
+        
+        departmentBox.addActionListener(event ->
+            txtPassword.requestFocusInWindow()
+        );
+        
         try (Connection connection = openConnection()) {
             for (Choice role : loadChoices(
                     connection,
@@ -1082,11 +1106,12 @@ public class AdministratorUsersPanel extends JPanel {
                 last_name,
                 email,
                 password_hash,
+                must_change_password,
                 phone_number,
                 is_active,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, MD5(?), ?, 1, NOW())
+            VALUES (?, ?, ?, ?, ?, MD5(?), 1, ?, 1, NOW())
             """;
 
         try (

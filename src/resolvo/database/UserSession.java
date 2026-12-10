@@ -8,6 +8,7 @@ public final class UserSession {
     private static String firstName = "";
     private static String lastName = "";
     private static String roleName = "";
+    private static boolean mustChangePassword;
 
     private UserSession() {
     }
@@ -16,12 +17,14 @@ public final class UserSession {
             int id,
             String first,
             String last,
-            String role
+            String role,
+            boolean passwordChangeRequired
     ) {
         accountId = id;
         firstName = first;
         lastName = last;
         roleName = role;
+        mustChangePassword = passwordChangeRequired;
     }
 
     public static int getAccountId() {
@@ -55,6 +58,14 @@ public final class UserSession {
     public static String getRoleName() {
         return roleName;
     }
+    
+public static boolean mustChangePassword() {
+    return mustChangePassword;
+}
+
+public static void markPasswordChanged() {
+    mustChangePassword = false;
+}
 
     public static void clear() {
         accountId = -1;
@@ -62,5 +73,6 @@ public final class UserSession {
         firstName = "";
         lastName = "";
         roleName = "";
+        mustChangePassword = false;
     }
 }

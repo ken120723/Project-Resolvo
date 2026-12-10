@@ -26,6 +26,19 @@ public class SignInPanel extends javax.swing.JPanel {
         initComponents();
         loadLogo();
     }
+
+    /** Resets the sign-in form when the current user logs out. */
+    public void resetForm() {
+        txtEmail.setText("you@foundationu.com");
+        txtPassword.setText("");
+        txtEmail.setBackground(java.awt.Color.WHITE);
+        txtPassword.setBackground(java.awt.Color.WHITE);
+        lblLoginError.setText("");
+        lblLoginError.setForeground(new java.awt.Color(180, 35, 24));
+        tglShowPassword.setSelected(false);
+        txtPassword.setEchoChar('•');
+        tglShowPassword.setToolTipText("Show password");
+    }
     
     public void loadLogo(){
         java.net.URL logoUrl = getClass().getResource(
@@ -402,6 +415,7 @@ public class SignInPanel extends javax.swing.JPanel {
                 a.account_id,
                 a.first_name,
                 a.last_name,
+                a.must_change_password,
                 r.role_name
             FROM account a
             JOIN `role` r ON r.role_id = a.role_id
@@ -412,6 +426,8 @@ public class SignInPanel extends javax.swing.JPanel {
         
         String roleName = null;
         int accountId = 0;
+        
+        boolean mustChangePassword = false;
         
         try (
             Connection conn = new clsConnections().setConnection();
@@ -429,11 +445,13 @@ public class SignInPanel extends javax.swing.JPanel {
                 
                 roleName = result.getString("role_name");
                 accountId = result.getInt("account_id");
+                mustChangePassword = result.getBoolean("must_change_password");
                 UserSession.signIn(
                     accountId,
                     result.getString("first_name"),
                     result.getString("last_name"),
-                    result.getString("role_name")
+                    result.getString("role_name"),
+                    mustChangePassword
                 );
             }
 
@@ -448,6 +466,19 @@ public class SignInPanel extends javax.swing.JPanel {
         
 
         String pageName;
+        
+        if (mustChangePassword) {
+            java.awt.Window window =
+                javax.swing.SwingUtilities.getWindowAncestor(this);
+
+            if (window instanceof MainFrame) {
+                ((MainFrame) window).showPage(
+                    "CHANGE_TEMPORARY_PASSWORD"
+                );
+            }
+
+            return;
+        }
 
         switch (roleName.toLowerCase()) {
             case "requester":

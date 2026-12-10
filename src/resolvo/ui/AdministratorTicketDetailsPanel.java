@@ -2,6 +2,7 @@ package resolvo.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -148,18 +149,15 @@ private static class TechnicianChoice {
 
         heading.setOpaque(false);
 
-        JButton btnBack = new JButton(
-            "← Back to Tickets"
-        );
-
-        btnBack.setFont(
-            new Font("Segoe UI", Font.BOLD, 14)
-        );
-
-        btnBack.setForeground(TEAL);
-        btnBack.setContentAreaFilled(false);
-        btnBack.setBorderPainted(false);
-        btnBack.setFocusPainted(false);
+        JButton btnBack = new JButton();
+        
+        loadIconButton("/resolvo/assets/arrow_back.png", btnBack, 40);
+        
+        btnBack.setCursor(
+        Cursor.getPredefinedCursor(
+            Cursor.HAND_CURSOR
+        )
+    );
 
         btnBack.addActionListener(
             e -> go("ADMIN_TICKETS")
@@ -504,6 +502,37 @@ private static class TechnicianChoice {
             .setUnitIncrement(18);
 
         return scroll;
+    }
+    
+    public void loadIconButton(String filePath, JButton button, int size){
+        java.net.URL iconUrl = getClass().getResource(
+            filePath
+        );
+        
+        if (iconUrl == null) {
+            return;
+        }
+        
+        javax.swing.ImageIcon original = new javax.swing.ImageIcon(iconUrl);
+        
+        int maxWidth = size;
+        int maxHeight = size;
+
+        double scale = Math.min(
+            (double) maxWidth / original.getIconWidth(),
+            (double) maxHeight / original.getIconHeight()
+        );
+
+        int width = (int) (original.getIconWidth() * scale);
+        int height = (int) (original.getIconHeight() * scale);
+
+        java.awt.Image resized = original.getImage().getScaledInstance(
+            width,
+            height,
+            java.awt.Image.SCALE_SMOOTH
+        );
+        
+        button.setIcon(new javax.swing.ImageIcon(resized));
     }
 
     private JPanel createCard() {

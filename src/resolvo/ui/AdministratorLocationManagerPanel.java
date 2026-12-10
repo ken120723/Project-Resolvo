@@ -605,6 +605,9 @@ public AdministratorLocationManagerPanel() {
 
         JTextField txtRoom =
             new JTextField();
+        
+        txtBuilding.addActionListener(event -> txtFloor.requestFocusInWindow());
+        txtFloor.addActionListener(event -> txtRoom.requestFocusInWindow());
 
         try (
             Connection connection = openConnection();

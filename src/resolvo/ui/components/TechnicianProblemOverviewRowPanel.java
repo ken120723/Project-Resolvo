@@ -5,8 +5,15 @@
 package resolvo.ui.components;
 
 import java.awt.Color;
+import java.awt.FlowLayout;
+import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.border.Border;
 
 /**
@@ -14,6 +21,14 @@ import javax.swing.border.Border;
  * @author Ken
  */
 public class TechnicianProblemOverviewRowPanel extends javax.swing.JPanel {
+
+    private int ticketProblemId = -1;
+    private String savedStatus;
+    private String resolutionNote = "";
+    private JComboBox<String> cmbStatus;
+    private JButton btnSaveStatus;
+    private JPanel pnlStatusUpdate;
+    private boolean adjustingStatus;
 
     /**
      * Creates new form TechnicianProblemOverviewRowPanel
@@ -84,6 +99,124 @@ public class TechnicianProblemOverviewRowPanel extends javax.swing.JPanel {
             
             this.setBorder(compound);
         }
+    }
+
+    /**
+     * Replaces the read-only status badge with controls for the technician
+     * currently assigned to this active problem.
+     */
+    public void enableStatusUpdate(
+            int problemId,
+            String status,
+            ActionListener saveListener
+    ) {
+        ticketProblemId = problemId;
+        savedStatus = normalizeStatus(status);
+        btnStatus.setVisible(false);
+
+        if (pnlStatusUpdate != null) {
+            remove(pnlStatusUpdate);
+        }
+
+        pnlStatusUpdate = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlStatusUpdate.setOpaque(false);
+
+        cmbStatus = new JComboBox<>(
+                new String[]{"Open", "In Progress", "Resolved"}
+        );
+        cmbStatus.setSelectedItem(savedStatus);
+        cmbStatus.setFont(new java.awt.Font("Segoe UI", 0, 14));
+
+        cmbStatus.addActionListener(event -> promptForResolutionNote());
+
+        btnSaveStatus = new JButton("Save");
+        btnSaveStatus.setBackground(new Color(17, 124, 128));
+        btnSaveStatus.setForeground(Color.WHITE);
+        btnSaveStatus.setFont(new java.awt.Font("Segoe UI", 1, 14));
+        btnSaveStatus.setBorderPainted(false);
+        btnSaveStatus.setFocusPainted(false);
+        btnSaveStatus.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnSaveStatus.addActionListener(saveListener);
+
+        pnlStatusUpdate.add(cmbStatus);
+        pnlStatusUpdate.add(btnSaveStatus);
+
+        java.awt.GridBagConstraints constraints =
+                new java.awt.GridBagConstraints();
+        constraints.gridx = 1;
+        constraints.gridy = 0;
+        constraints.anchor = java.awt.GridBagConstraints.EAST;
+        add(pnlStatusUpdate, constraints);
+
+        revalidate();
+        repaint();
+    }
+
+    private void promptForResolutionNote() {
+        if (adjustingStatus || cmbStatus == null) {
+            return;
+        }
+
+        String selectedStatus = getSelectedStatusName();
+        if (!"Resolved".equals(selectedStatus)) {
+            resolutionNote = "";
+            return;
+        }
+
+        JTextArea resolutionNoteArea = new JTextArea(resolutionNote, 5, 34);
+        resolutionNoteArea.setLineWrap(true);
+        resolutionNoteArea.setWrapStyleWord(true);
+        resolutionNoteArea.setFont(new java.awt.Font("Segoe UI", 0, 14));
+
+        int result = JOptionPane.showConfirmDialog(
+                this,
+                new JScrollPane(resolutionNoteArea),
+                "Resolution note",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+
+        String note = resolutionNoteArea.getText().trim();
+        if (result == JOptionPane.OK_OPTION && !note.isEmpty()) {
+            resolutionNote = note;
+            return;
+        }
+
+        if (result == JOptionPane.OK_OPTION) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "A resolution note is required before marking a problem as Resolved."
+            );
+        }
+
+        adjustingStatus = true;
+        cmbStatus.setSelectedItem(savedStatus);
+        adjustingStatus = false;
+    }
+
+    public int getTicketProblemId() {
+        return ticketProblemId;
+    }
+
+    public String getSelectedStatusName() {
+        if (cmbStatus == null) {
+            return normalizeStatus(btnStatus.getText());
+        }
+        return normalizeStatus((String) cmbStatus.getSelectedItem());
+    }
+
+    public String getResolutionNote() {
+        return resolutionNote;
+    }
+
+    public void markStatusSaved() {
+        savedStatus = getSelectedStatusName();
+    }
+
+    private String normalizeStatus(String status) {
+        return "In progress".equalsIgnoreCase(status)
+                ? "In Progress"
+                : status;
     }
     
     public void loadIconButton(String filePath, JButton button, int size){

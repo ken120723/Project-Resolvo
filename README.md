@@ -11,14 +11,19 @@ ignored by Git so credentials are not committed.
 
 ## Three-laptop demonstration
 
-To demonstrate the Requester, Technician, and Administrator workflows at the
-same time, all three laptops must connect to one shared MySQL database.
+Use one laptop as the shared MySQL host. Each copy of Resolvo then reads and
+writes to that one database, making the Requester, Administrator, and
+Technician workflows visible at the same time.
 
-1. Choose one laptop to host MySQL/phpMyAdmin and connect all laptops to the
-   same Wi-Fi network.
-2. On the host laptop, run `ipconfig` and note its IPv4 address, such as
-   `192.168.1.20`.
-3. In phpMyAdmin, create a temporary demo user:
+### Before the presentation
+
+1. Connect all three laptops to the same Wi-Fi network. Choose one laptop to
+   host MySQL/phpMyAdmin; it may also run one copy of the application.
+2. On the host laptop, run `ipconfig` and note its IPv4 address, for example
+   `192.168.1.20`. Use the IPv4 address for the active Wi-Fi adapter, not
+   `127.0.0.1` or `localhost`.
+3. In phpMyAdmin, make sure the `resolvo_db` database is available, then
+   create a temporary account that the other laptops can use:
 
    ```sql
    CREATE USER 'resolvo_demo'@'%' IDENTIFIED BY 'DemoPassword123!';
@@ -26,10 +31,10 @@ same time, all three laptops must connect to one shared MySQL database.
    FLUSH PRIVILEGES;
    ```
 
-4. Allow incoming MySQL connections on port `3306` in the host laptop's
-   firewall.
-5. On each laptop, copy `database.properties.example` to
-   `database.properties` and use the host laptop's IP address:
+4. Confirm MySQL accepts connections from the local network and allow incoming
+   TCP port `3306` through the host laptop's firewall.
+5. On **each** laptop, copy `database.properties.example` to
+   `database.properties`, then set the host laptop's IP address:
 
    ```properties
    db.url=jdbc:mysql://192.168.1.20:3306/resolvo_db
@@ -37,14 +42,25 @@ same time, all three laptops must connect to one shared MySQL database.
    db.password=DemoPassword123!
    ```
 
-   Replace `192.168.1.20` with the host laptop's actual IPv4 address.
+   Replace `192.168.1.20` with the host laptop's actual IPv4 address. Do not
+   commit `database.properties`; it contains credentials and is ignored by Git.
+6. Start the application on all three laptops. If a laptop reports a database
+   connection error, verify the IP address, shared Wi-Fi connection, MySQL
+   service, and Windows Firewall rule before starting the demo.
 
-Sign in on separate laptops as a Requester, Technician, and Administrator.
-For the demo, submit a ticket as the Requester, assign it as the Administrator,
-and resolve it as the Technician. The application reads and writes to the same
-database, so the data is shared. Navigate back to the relevant page or reopen
-the ticket after another laptop changes it; the project refreshes data when
-those screens are shown.
+### Presenter flow
+
+| Laptop | Sign in as | Demonstration action |
+| --- | --- | --- |
+| 1 | Requester | Create and submit a new ticket. |
+| 2 | Administrator | Open the ticket overview and assign the ticket to the technician. |
+| 3 | Technician | Open assigned tickets, update the work, then resolve the ticket. |
+| 1 | Requester | Reopen **My Tickets** to show the final status and any notification. |
+
+All three copies share the same database, so changes made on one laptop are
+available to the others. Resolvo does not use real-time push updates: after a
+different laptop makes a change, navigate back to the relevant page or reopen
+the ticket to load the latest data.
 
 ## Verified Foundation University locations
 

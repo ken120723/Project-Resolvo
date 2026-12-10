@@ -36,10 +36,11 @@ public class AdministratorDashboardPanel extends JPanel {
     private final JPanel page = new JPanel(new GridBagLayout());
     private final JPanel header = new JPanel(new GridBagLayout());
     private final JPanel statistics = new JPanel(new GridBagLayout());
-    private final JPanel details = new JPanel(new GridBagLayout());
     private final JPanel analytics = new JPanel(new GridBagLayout());
     private final JPanel assignment = new RoundedPanel(Color.WHITE, new Color(226, 232, 240));
     private final JPanel workload = new RoundedPanel(Color.WHITE, new Color(226, 232, 240));
+    private final JPanel workloadList = new JPanel(new GridBagLayout());
+    private final JScrollPane workloadScroll = new JScrollPane(workloadList);
     private final DashboardBarChartPanel commonProblemsChart =
         new DashboardBarChartPanel();
     private final DashboardBarChartPanel statusChart =
@@ -51,6 +52,8 @@ public class AdministratorDashboardPanel extends JPanel {
     public AdministratorDashboardPanel() {
         setLayout(new BorderLayout());
         setBackground(PAGE);
+
+        configureWorkloadScroll();
 
         createDashboard();
 
@@ -66,6 +69,24 @@ public class AdministratorDashboardPanel extends JPanel {
                 refreshDashboard();
             }
         });
+    }
+
+    private void configureWorkloadScroll() {
+        workloadList.setOpaque(false);
+        workloadList.setBorder(new EmptyBorder(0, 28, 28, 28));
+
+        workloadScroll.setBorder(null);
+        workloadScroll.setOpaque(false);
+        workloadScroll.getViewport().setBackground(Color.WHITE);
+        workloadScroll.getViewport().setOpaque(true);
+        workloadScroll.setHorizontalScrollBarPolicy(
+            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
+        );
+        workloadScroll.setVerticalScrollBarPolicy(
+            ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED
+        );
+        workloadScroll.getVerticalScrollBar().setUnitIncrement(18);
+        workloadScroll.setPreferredSize(new Dimension(1, 250));
     }
     
 private void refreshDashboard() {
@@ -109,11 +130,12 @@ private void refreshDashboard() {
         page.setBorder(new EmptyBorder(38, 40, 40, 40));
         put(page, header, 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 24, 0));
         put(page, statistics, 0, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 22, 0));
-        put(page, details, 0, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 22, 0));
+        put(page, assignment, 0, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, new Insets(0, 0, 22, 0));
         put(page, analytics, 0, 3, 1, 1, 1, GridBagConstraints.HORIZONTAL, GridBagConstraints.NORTHWEST, ZERO);
         createHeader();
         createStatistics();
-        createDetails();
+        createAssignmentCard();
+        loadWorkload();
         createAnalytics();
     }
 
@@ -316,17 +338,10 @@ private void loadStatistics() {
                 urgent ? new Color(255, 202, 198) : new Color(226, 232, 240));
         card.setLayout(new GridBagLayout()); card.setPreferredSize(new Dimension(188, 166));
         Color accent = urgent ? alert : INK;
-        put(card, label(heading, BODY, urgent ? alert : MUTED), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(22, 26, 0, 26));
-        put(card, label(total, new Font("Segoe UI", Font.PLAIN, 58), accent), 0, 1, 1, 1, 1, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(2, 26, 0, 26));
-        put(card, label(footnote, BODY, urgent ? alert : MUTED), 0, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 26, 23, 26));
+        put(card, label(heading, BODY, urgent ? alert : MUTED), 0, 0, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(22, 28, 0, 28));
+        put(card, label(total, new Font("Segoe UI", Font.PLAIN, 58), accent), 0, 1, 1, 1, 1, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(2, 28, 0, 28));
+        put(card, label(footnote, BODY, urgent ? alert : MUTED), 0, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST, new Insets(0, 28, 23, 28));
         return card;
-    }
-
-    private void createDetails() {
-        details.setOpaque(false);
-        createAssignmentCard();
-        loadWorkload();
-        layoutDetails();
     }
 
     private void createAnalytics() {
@@ -497,19 +512,19 @@ private void loadStatistics() {
         ), 0, 0, 1, 1, 0,
             GridBagConstraints.HORIZONTAL,
             GridBagConstraints.WEST,
-            new Insets(24, 26, 3, 26));
+            new Insets(28, 28, 3, 28));
 
         put(card, label(subtitle, BODY, MUTED),
             0, 1, 1, 1, 0,
             GridBagConstraints.HORIZONTAL,
             GridBagConstraints.WEST,
-            new Insets(0, 26, 20, 26));
+            new Insets(0, 28, 20, 28));
 
         put(card, chart,
             0, 2, 1, 1, 1,
             GridBagConstraints.HORIZONTAL,
             GridBagConstraints.NORTHWEST,
-            new Insets(0, 26, 26, 26));
+            new Insets(0, 28, 28, 28));
 
         return card;
     }
@@ -536,12 +551,16 @@ private void loadStatistics() {
         );
 
         JPanel[] cards = {
+            workload,
             commonProblems,
             statuses,
             priorities
         };
 
-        int columns = compact ? 1 : 3;
+        int contentWidth = Math.max(0, getWidth() - 238);
+        int columns = contentWidth >= 1300 ? 4
+                : contentWidth >= 780 ? 2
+                : 1;
 
         for (int index = 0; index < cards.length; index++) {
             int column = index % columns;
@@ -1004,18 +1023,19 @@ private void makeAssignmentLink(
 private void loadWorkload() {
     workload.removeAll();
     workload.setLayout(new GridBagLayout());
+    workloadList.removeAll();
 
     put(
         workload,
         label(
             "Technician workload",
-            new Font("Segoe UI", Font.BOLD, 22),
+            new Font("Segoe UI", Font.BOLD, 20),
             INK
         ),
         0, 0, 1, 1, 0,
         GridBagConstraints.HORIZONTAL,
         GridBagConstraints.WEST,
-        new Insets(26, 28, 3, 28)
+        new Insets(28, 28, 3, 28)
     );
 
     put(
@@ -1028,7 +1048,7 @@ private void loadWorkload() {
         0, 1, 1, 1, 0,
         GridBagConstraints.HORIZONTAL,
         GridBagConstraints.WEST,
-        new Insets(0, 28, 25, 28)
+        new Insets(0, 28, 20, 28)
     );
 
     List<String> technicianNames =
@@ -1111,35 +1131,55 @@ private void loadWorkload() {
         );
 
         put(
-            workload,
+            workloadList,
             emptyLabel,
-            0, 2, 1, 1, 1,
+            0, 0, 1, 1, 0,
             GridBagConstraints.HORIZONTAL,
             GridBagConstraints.WEST,
-            new Insets(0, 28, 26, 28)
+            ZERO
         );
+    } else {
+        int highestWorkload = 1;
 
-        return;
+        for (int count : problemCounts) {
+            highestWorkload = Math.max(
+                highestWorkload,
+                count
+            );
+        }
+
+        for (int i = 0; i < technicianNames.size(); i++) {
+            addRealWorkload(
+                technicianNames.get(i),
+                problemCounts.get(i),
+                highestWorkload,
+                i,
+                i == technicianNames.size() - 1
+            );
+        }
     }
 
-    int highestWorkload = 1;
+    int fillerRow = Math.max(1, technicianNames.size());
+    put(
+        workloadList,
+        Box.createVerticalGlue(),
+        0, fillerRow, 1, 1, 1,
+        GridBagConstraints.BOTH,
+        GridBagConstraints.NORTHWEST,
+        ZERO
+    );
 
-    for (int count : problemCounts) {
-        highestWorkload = Math.max(
-            highestWorkload,
-            count
-        );
-    }
+    put(
+        workload,
+        workloadScroll,
+        0, 2, 1, 1, 1,
+        GridBagConstraints.BOTH,
+        GridBagConstraints.NORTHWEST,
+        ZERO
+    );
 
-    for (int i = 0; i < technicianNames.size(); i++) {
-        addRealWorkload(
-            technicianNames.get(i),
-            problemCounts.get(i),
-            highestWorkload,
-            i + 2,
-            i == technicianNames.size() - 1
-        );
-    }
+    workload.revalidate();
+    workload.repaint();
 }
 
 private void addRealWorkload(
@@ -1191,27 +1231,33 @@ private void addRealWorkload(
         new Insets(
             10,
             0,
-            isLast ? 0 : 26,
+            isLast ? 28 : 26,
             0
         )
     );
 
     put(
-        workload,
+        workloadList,
         item,
         0, gridY, 1, 1, 0,
         GridBagConstraints.HORIZONTAL,
         GridBagConstraints.WEST,
-        new Insets(0, 28, 0, 28)
+        ZERO
     );
 }
 
     private void refreshResponsiveLayout() {
         boolean newCompact = getWidth() < 1040;
-        if (compact == newCompact && details.getComponentCount() > 0) return;
-        compact = newCompact;
-        layoutStatistics(); layoutDetails();
-        statistics.revalidate(); details.revalidate(); page.revalidate(); page.repaint();
+        if (compact != newCompact) {
+            compact = newCompact;
+            layoutStatistics();
+        }
+
+        layoutAnalytics();
+        statistics.revalidate();
+        analytics.revalidate();
+        page.revalidate();
+        page.repaint();
     }
 
     private void layoutStatistics() {
@@ -1222,17 +1268,6 @@ private void addRealWorkload(
             int column = i % columns, row = i / columns;
             put(statistics, cards[i], column, row, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST,
                     new Insets(row == 0 ? 0 : 10, column == 0 ? 0 : 10, 0, 0));
-        }
-    }
-
-    private void layoutDetails() {
-        details.removeAll();
-        if (compact) {
-            put(details, assignment, 0, 0, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST, new Insets(0, 0, 20, 0));
-            put(details, workload, 0, 1, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST, ZERO);
-        } else {
-            put(details, assignment, 0, 0, 1, 2.25, 1, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST, new Insets(0, 0, 0, 22));
-            put(details, workload, 1, 0, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST, ZERO);
         }
     }
 
