@@ -28,8 +28,10 @@ public class MainFrame extends javax.swing.JFrame {
     
     private JMenu adminMenu;
     private JButton btnNotifications;
+    private JButton btnReload;
     private JButton btnLogout;
     private final SignInPanel signInPanel;
+    private String currentPage = "SIGN_IN";
     
     private final ChangeTemporaryPasswordPanel changeTemporaryPasswordPanel;
     
@@ -54,6 +56,7 @@ public class MainFrame extends javax.swing.JFrame {
         setLocationRelativeTo(null);
 
         pnlCards.setLayout(cards);
+        pnlCards.add(new javax.swing.JPanel(), "REFRESH_HOLDER");
         
         changeTemporaryPasswordPanel =
             new ChangeTemporaryPasswordPanel();
@@ -130,7 +133,20 @@ public class MainFrame extends javax.swing.JFrame {
             e -> showPage("NOTIFICATIONS")
         );
 
+        btnReload = new JButton("Reload");
+        btnReload.setIcon(new javax.swing.ImageIcon(
+            getClass().getResource("/resolvo/assets/refresh.png")
+        ));
+        btnReload.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
+        btnReload.setFocusPainted(false);
+        btnReload.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        btnReload.setToolTipText("Reload the current page with the latest data");
+        btnReload.addActionListener(e -> reloadCurrentPage());
+
         btnLogout = new JButton("Log out");
+        btnLogout.setIcon(new javax.swing.ImageIcon(
+            getClass().getResource("/resolvo/assets/logout.png")
+        ));
         btnLogout.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
         btnLogout.setFocusPainted(false);
         btnLogout.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
@@ -139,6 +155,7 @@ public class MainFrame extends javax.swing.JFrame {
         JMenuBar menuBar = new JMenuBar();
 
         menuBar.add(btnNotifications);
+        menuBar.add(btnReload);
         menuBar.add(btnLogout);
         menuBar.add(adminMenu);
 
@@ -159,6 +176,7 @@ public class MainFrame extends javax.swing.JFrame {
                 && !"CHANGE_TEMPORARY_PASSWORD".equals(pageName)) {
 
             refreshTopNavigation();
+            currentPage = "CHANGE_TEMPORARY_PASSWORD";
             cards.show(pnlCards, "CHANGE_TEMPORARY_PASSWORD");
             return;
         }
@@ -175,7 +193,25 @@ public class MainFrame extends javax.swing.JFrame {
 
         refreshTopNavigation();
 
+        currentPage = pageName;
         cards.show(pnlCards, pageName);
+    }
+
+    /**
+     * Re-shows the active card so its componentShown handler reloads the
+     * latest data from the shared database without requiring navigation.
+     */
+    private void reloadCurrentPage() {
+        if (UserSession.getAccountId() == -1
+                || currentPage == null
+                || "SIGN_IN".equals(currentPage)
+                || "CREATE_ACCOUNT".equals(currentPage)) {
+            return;
+        }
+
+        cards.show(pnlCards, "REFRESH_HOLDER");
+        cards.show(pnlCards, currentPage);
+        refreshTopNavigation();
     }
     
 public void openHomePage() {
@@ -227,6 +263,7 @@ public void openTicketDetails(int ticketId) {
     adminMenu.setVisible(isAdministrator);
 
     btnNotifications.setVisible(isSignedIn);
+    btnReload.setVisible(isSignedIn);
     btnLogout.setVisible(isSignedIn);
 
     if (!isSignedIn) {
@@ -234,13 +271,27 @@ public void openTicketDetails(int ticketId) {
     }
 
     int unreadCount = getUnreadNotificationCount();
-
+    
     btnNotifications.setText(
         unreadCount == 0
-            ? "🔔 Notifications"
-            : "🔔 Notifications ("
+            ? "Notifications"
+            : "Notifications ("
               + unreadCount
               + ")"
+    );
+    
+    btnNotifications.setIcon(
+        unreadCount == 0
+            ? new javax.swing.ImageIcon(
+                getClass().getResource(
+                    "/resolvo/assets/notifications.png"
+                )
+            )
+            : new javax.swing.ImageIcon(
+                getClass().getResource(
+                    "/resolvo/assets/notifications_active.png"
+                )
+            )
     );
 
     btnNotifications.setForeground(
@@ -255,6 +306,7 @@ private void logOut() {
     signInPanel.resetForm();
     changeTemporaryPasswordPanel.resetForm();
     refreshTopNavigation();
+    currentPage = "SIGN_IN";
     cards.show(pnlCards, "SIGN_IN");
 }
 
