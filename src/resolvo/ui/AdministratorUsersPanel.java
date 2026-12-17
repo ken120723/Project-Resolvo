@@ -1161,6 +1161,8 @@ public class AdministratorUsersPanel extends JPanel {
             return;
         }
 
+        JLabel formError = createFormErrorLabel();
+
         JPanel form = createUserForm(
             txtFirstName,
             txtLastName,
@@ -1169,56 +1171,9 @@ public class AdministratorUsersPanel extends JPanel {
             txtPassword,
             roleBox,
             departmentBox,
-            true
+            true,
+            formError
         );
-
-        int choice = JOptionPane.showConfirmDialog(
-            this,
-            form,
-            "Add user",
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
-
-        String firstName =
-            txtFirstName.getText().trim();
-
-        String lastName =
-            txtLastName.getText().trim();
-
-        String email =
-            txtEmail.getText().trim();
-
-        String phone =
-            txtPhone.getText().trim();
-
-        String password =
-            new String(txtPassword.getPassword());
-
-        Choice role =
-            (Choice) roleBox.getSelectedItem();
-
-        Choice department =
-            (Choice) departmentBox.getSelectedItem();
-
-        if (firstName.isEmpty()
-                || lastName.isEmpty()
-                || email.isEmpty()
-                || password.isEmpty()
-                || role == null
-                || department == null) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Complete all required fields."
-            );
-
-            return;
-        }
 
         String sql = """
             INSERT INTO account (
@@ -1236,45 +1191,66 @@ public class AdministratorUsersPanel extends JPanel {
             VALUES (?, ?, ?, ?, ?, MD5(?), 1, ?, 1, NOW())
             """;
 
-        try (
-            Connection connection = openConnection();
-            PreparedStatement statement =
-                connection.prepareStatement(sql)
-        ) {
-            statement.setInt(1, role.getId());
-            statement.setInt(2, department.getId());
-            statement.setString(3, firstName);
-            statement.setString(4, lastName);
-            statement.setString(5, email);
-            statement.setString(6, password);
+        while (true) {
+            int choice = JOptionPane.showConfirmDialog(
+                this,
+                form,
+                "Add user",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+            );
 
-            if (phone.isEmpty()) {
-                statement.setNull(
-                    7,
-                    java.sql.Types.VARCHAR
-                );
-            } else {
-                statement.setString(7, phone);
+            if (choice != JOptionPane.OK_OPTION) {
+                return;
             }
 
-            statement.executeUpdate();
+            String firstName = txtFirstName.getText().trim();
+            String lastName = txtLastName.getText().trim();
+            String email = txtEmail.getText().trim();
+            String phone = txtPhone.getText().trim();
+            String password = new String(txtPassword.getPassword());
+            Choice role = (Choice) roleBox.getSelectedItem();
+            Choice department = (Choice) departmentBox.getSelectedItem();
 
-            JOptionPane.showMessageDialog(
-                this,
-                "User created successfully."
-            );
+            if (firstName.isEmpty() || lastName.isEmpty()
+                    || email.isEmpty() || password.isEmpty()
+                    || role == null || department == null) {
+                formError.setText("Complete all required fields.");
+                continue;
+            }
 
-            loadUsers();
+            try (
+                Connection connection = openConnection();
+                PreparedStatement statement =
+                    connection.prepareStatement(sql)
+            ) {
+                statement.setInt(1, role.getId());
+                statement.setInt(2, department.getId());
+                statement.setString(3, firstName);
+                statement.setString(4, lastName);
+                statement.setString(5, email);
+                statement.setString(6, password);
 
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(
-                this,
-                "Could not create user. "
-                + "Email may already exist.\n\n"
-                + e.getMessage(),
-                "Database Error",
-                JOptionPane.ERROR_MESSAGE
-            );
+                if (phone.isEmpty()) {
+                    statement.setNull(7, java.sql.Types.VARCHAR);
+                } else {
+                    statement.setString(7, phone);
+                }
+
+                statement.executeUpdate();
+
+                JOptionPane.showMessageDialog(
+                    this,
+                    "User created successfully."
+                );
+                loadUsers();
+                return;
+
+            } catch (SQLException e) {
+                formError.setText(
+                    "Could not create user. Email may already exist."
+                );
+            }
         }
     }
 
@@ -1415,6 +1391,8 @@ public class AdministratorUsersPanel extends JPanel {
             roleBox.setEnabled(false);
         }
 
+        JLabel formError = createFormErrorLabel();
+
         JPanel form = createUserForm(
             txtFirstName,
             txtLastName,
@@ -1423,106 +1401,85 @@ public class AdministratorUsersPanel extends JPanel {
             null,
             roleBox,
             departmentBox,
-            false
+            false,
+            formError
         );
 
-        int choice = JOptionPane.showConfirmDialog(
-            this,
-            form,
-            "Edit user",
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
-
-        Choice role =
-            (Choice) roleBox.getSelectedItem();
-
-        Choice department =
-            (Choice) departmentBox.getSelectedItem();
-
-        if (txtFirstName.getText().trim().isEmpty()
-                || txtLastName.getText().trim().isEmpty()
-                || txtEmail.getText().trim().isEmpty()
-                || role == null
-                || department == null) {
-
-            JOptionPane.showMessageDialog(
+        while (true) {
+            int choice = JOptionPane.showConfirmDialog(
                 this,
-                "Complete all required fields."
+                form,
+                "Edit user",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
             );
 
-            return;
-        }
-
-        String phone = txtPhone.getText().trim();
-
-        String updateSql = """
-            UPDATE account
-            SET role_id = ?,
-                department_id = ?,
-                first_name = ?,
-                last_name = ?,
-                email = ?,
-                phone_number = ?
-            WHERE account_id = ?
-            """;
-
-        try (
-            Connection connection = openConnection();
-            PreparedStatement statement =
-                connection.prepareStatement(updateSql)
-        ) {
-            statement.setInt(1, role.getId());
-            statement.setInt(2, department.getId());
-
-            statement.setString(
-                3,
-                txtFirstName.getText().trim()
-            );
-
-            statement.setString(
-                4,
-                txtLastName.getText().trim()
-            );
-
-            statement.setString(
-                5,
-                txtEmail.getText().trim()
-            );
-
-            if (phone.isEmpty()) {
-                statement.setNull(
-                    6,
-                    java.sql.Types.VARCHAR
-                );
-            } else {
-                statement.setString(6, phone);
+            if (choice != JOptionPane.OK_OPTION) {
+                return;
             }
 
-            statement.setInt(7, accountId);
+            Choice role =
+                (Choice) roleBox.getSelectedItem();
 
-            statement.executeUpdate();
+            Choice department =
+                (Choice) departmentBox.getSelectedItem();
 
-            JOptionPane.showMessageDialog(
-                this,
-                "User updated successfully."
-            );
+            if (txtFirstName.getText().trim().isEmpty()
+                    || txtLastName.getText().trim().isEmpty()
+                    || txtEmail.getText().trim().isEmpty()
+                    || role == null
+                    || department == null) {
 
-            loadUsers();
+                formError.setText("Complete all required fields.");
+                continue;
+            }
 
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(
-                this,
-                "Could not update user. "
-                + "Email may already exist.\n\n"
-                + e.getMessage(),
-                "Database Error",
-                JOptionPane.ERROR_MESSAGE
-            );
+            String phone = txtPhone.getText().trim();
+
+            String updateSql = """
+                UPDATE account
+                SET role_id = ?,
+                    department_id = ?,
+                    first_name = ?,
+                    last_name = ?,
+                    email = ?,
+                    phone_number = ?
+                WHERE account_id = ?
+                """;
+
+            try (
+                Connection connection = openConnection();
+                PreparedStatement statement =
+                    connection.prepareStatement(updateSql)
+            ) {
+                statement.setInt(1, role.getId());
+                statement.setInt(2, department.getId());
+                statement.setString(3, txtFirstName.getText().trim());
+                statement.setString(4, txtLastName.getText().trim());
+                statement.setString(5, txtEmail.getText().trim());
+
+                if (phone.isEmpty()) {
+                    statement.setNull(6, java.sql.Types.VARCHAR);
+                } else {
+                    statement.setString(6, phone);
+                }
+
+                statement.setInt(7, accountId);
+                statement.executeUpdate();
+
+                JOptionPane.showMessageDialog(
+                    this,
+                    "User updated successfully."
+                );
+
+                loadUsers();
+                return;
+
+            } catch (SQLException e) {
+                formError.setText(
+                    "Could not update user. Email may already exist."
+                );
+            }
         }
     }
 
@@ -1565,7 +1522,9 @@ public class AdministratorUsersPanel extends JPanel {
         );
 
         JPanel form = new JPanel(new GridBagLayout());
-        form.setPreferredSize(new Dimension(420, 230));
+        form.setPreferredSize(new Dimension(420, 260));
+
+        JLabel formError = createFormErrorLabel();
 
         JLabel instructions = new JLabel(
             "Set a temporary password for " + userName + "."
@@ -1597,82 +1556,85 @@ public class AdministratorUsersPanel extends JPanel {
             2
         );
 
+        GridBagConstraints errorConstraints =
+            new GridBagConstraints();
+
+        errorConstraints.gridx = 0;
+        errorConstraints.gridy = 6;
+        errorConstraints.fill = GridBagConstraints.HORIZONTAL;
+        errorConstraints.weightx = 1.0;
+        errorConstraints.anchor = GridBagConstraints.WEST;
+        errorConstraints.insets = new Insets(0, 0, 8, 0);
+
+        form.add(formError, errorConstraints);
+
         constraints = new GridBagConstraints();
         constraints.gridx = 0;
-        constraints.gridy = 6;
+        constraints.gridy = 7;
         constraints.anchor = GridBagConstraints.WEST;
         constraints.insets = new Insets(0, 0, 0, 0);
 
         form.add(chkShowPasswords, constraints);
 
-        int choice = JOptionPane.showConfirmDialog(
-            this,
-            form,
-            "Reset password",
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
-
-        String newPassword =
-            new String(txtNewPassword.getPassword());
-
-        String confirmPassword =
-            new String(txtConfirmPassword.getPassword());
-
-        if (newPassword.length() < 8) {
-            JOptionPane.showMessageDialog(
+        while (true) {
+            int choice = JOptionPane.showConfirmDialog(
                 this,
-                "The temporary password must contain at least 8 characters."
+                form,
+                "Reset password",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
             );
 
-            return;
-        }
+            if (choice != JOptionPane.OK_OPTION) {
+                return;
+            }
 
-        if (!newPassword.equals(confirmPassword)) {
-            JOptionPane.showMessageDialog(
-                this,
-                "The passwords do not match."
-            );
+            String newPassword =
+                new String(txtNewPassword.getPassword());
 
-            return;
-        }
+            String confirmPassword =
+                new String(txtConfirmPassword.getPassword());
 
-        try (
-            Connection connection = openConnection();
-            PreparedStatement statement =
-                connection.prepareStatement(
-                    """
-                    UPDATE account
-                    SET password_hash = MD5(?),
-                        must_change_password = 1
-                    WHERE account_id = ?
-                    """
-                )
-        ) {
-            statement.setString(1, newPassword);
-            statement.setInt(2, accountId);
+            if (newPassword.length() < 8) {
+                formError.setText(
+                    "The temporary password must contain at least 8 characters."
+                );
+                continue;
+            }
 
-            statement.executeUpdate();
+            if (!newPassword.equals(confirmPassword)) {
+                formError.setText("The passwords do not match.");
+                continue;
+            }
 
-            JOptionPane.showMessageDialog(
-                this,
-                "Password reset. "
-                + userName
-                + " must change it at the next sign-in."
-            );
+            try (
+                Connection connection = openConnection();
+                PreparedStatement statement =
+                    connection.prepareStatement(
+                        """
+                        UPDATE account
+                        SET password_hash = MD5(?),
+                            must_change_password = 1
+                        WHERE account_id = ?
+                        """
+                    )
+            ) {
+                statement.setString(1, newPassword);
+                statement.setInt(2, accountId);
+                statement.executeUpdate();
 
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(
-                this,
-                "Could not reset password: "
-                + e.getMessage(),
-                "Database Error",
-                JOptionPane.ERROR_MESSAGE
-            );
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Password reset. "
+                    + userName
+                    + " must change it at the next sign-in."
+                );
+
+                return;
+
+            } catch (SQLException e) {
+                formError.setText("Could not reset the password. Try again.");
+            }
         }
     }
 
@@ -1684,14 +1646,19 @@ public class AdministratorUsersPanel extends JPanel {
             JPasswordField txtPassword,
             JComboBox<Choice> roleBox,
             JComboBox<Choice> departmentBox,
-            boolean includePassword
+            boolean includePassword,
+            JLabel formError
     ) {
         JPanel form = new JPanel(
             new GridBagLayout()
         );
 
         form.setPreferredSize(
-            new Dimension(420, includePassword ? 510 : 430)
+            new Dimension(
+                420,
+                formError != null && includePassword ? 535
+                    : includePassword ? 510 : 455
+            )
         );
 
         addFormRow(
@@ -1745,7 +1712,40 @@ public class AdministratorUsersPanel extends JPanel {
             );
         }
 
+        if (formError != null) {
+            addFormError(
+                form,
+                formError,
+                includePassword ? 7 : 6
+            );
+        }
+
         return form;
+    }
+
+    private JLabel createFormErrorLabel() {
+        JLabel error = new JLabel();
+        error.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        error.setForeground(new Color(180, 35, 24));
+        return error;
+    }
+
+    private void addFormError(
+            JPanel panel,
+            JLabel error,
+            int row
+    ) {
+        GridBagConstraints constraints =
+            new GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = row * 2;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.weightx = 1.0;
+        constraints.anchor = GridBagConstraints.WEST;
+        constraints.insets = new Insets(0, 0, 8, 0);
+
+        panel.add(error, constraints);
     }
 
     private void addFormRow(

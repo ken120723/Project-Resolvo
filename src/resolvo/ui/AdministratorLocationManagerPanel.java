@@ -466,7 +466,25 @@ public AdministratorLocationManagerPanel() {
             e -> toggleSelectedLocation()
         );
 
+        JButton btnEdit = new JButton(
+            "Edit selected location"
+        );
+
+        btnEdit.setFont(
+            new Font("Segoe UI", Font.BOLD, 14)
+        );
+
+        btnEdit.setForeground(Color.WHITE);
+        btnEdit.setBackground(TEAL);
+        btnEdit.setFocusPainted(false);
+        btnEdit.setBorderPainted(false);
+
+        btnEdit.addActionListener(
+            e -> showEditLocationDialog()
+        );
+
         actions.add(btnToggle);
+        actions.add(btnEdit);
 
         tableCard.add(
             actions,
@@ -648,7 +666,7 @@ public AdministratorLocationManagerPanel() {
         );
 
         form.setPreferredSize(
-            new Dimension(420, 285)
+            new Dimension(420, 315)
         );
 
         addFormRow(
@@ -679,49 +697,62 @@ public AdministratorLocationManagerPanel() {
             3
         );
 
-        int choice = JOptionPane.showConfirmDialog(
-            this,
-            form,
-            "Add verified location",
-            JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE
-        );
+        JLabel formError = new JLabel();
+        formError.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        formError.setForeground(new Color(180, 35, 24));
 
-        if (choice != JOptionPane.OK_OPTION) {
-            return;
-        }
+        GridBagConstraints errorConstraints = new GridBagConstraints();
+        errorConstraints.gridx = 0;
+        errorConstraints.gridy = 8;
+        errorConstraints.fill = GridBagConstraints.HORIZONTAL;
+        errorConstraints.weightx = 1.0;
+        errorConstraints.anchor = GridBagConstraints.WEST;
+        errorConstraints.insets = new Insets(0, 0, 8, 0);
+        form.add(formError, errorConstraints);
 
-        Choice campus =
-            (Choice) cbCampus.getSelectedItem();
-
-        String building =
-            txtBuilding.getText().trim();
-
-        String floor =
-            txtFloor.getText().trim();
-
-        String room =
-            txtRoom.getText().trim();
-
-        if (campus == null
-                || building.isEmpty()
-                || floor.isEmpty()
-                || room.isEmpty()) {
-
-            JOptionPane.showMessageDialog(
+        while (true) {
+            int choice = JOptionPane.showConfirmDialog(
                 this,
-                "Complete every required field."
+                form,
+                "Add verified location",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
             );
 
-            return;
-        }
+            if (choice != JOptionPane.OK_OPTION) {
+                return;
+            }
 
-        saveLocation(
-            campus.getId(),
-            building,
-            floor,
-            room
-        );
+            Choice campus = (Choice) cbCampus.getSelectedItem();
+            String building = txtBuilding.getText().trim();
+            String floor = txtFloor.getText().trim();
+            String room = txtRoom.getText().trim();
+
+            if (campus == null || building.isEmpty()
+                    || floor.isEmpty() || room.isEmpty()) {
+                formError.setText("Complete every required field.");
+                continue;
+            }
+
+            try {
+                saveLocation(
+                    campus.getId(),
+                    building,
+                    floor,
+                    room
+                );
+
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Location saved successfully."
+                );
+                loadLocations();
+                return;
+
+            } catch (SQLException e) {
+                formError.setText("Could not save the location. Try again.");
+            }
+        }
     }
 
     private void saveLocation(
@@ -729,7 +760,7 @@ public AdministratorLocationManagerPanel() {
             String buildingName,
             String floorName,
             String roomName
-    ) {
+    ) throws SQLException {
         try (Connection connection = openConnection()) {
             connection.setAutoCommit(false);
 
@@ -783,26 +814,10 @@ public AdministratorLocationManagerPanel() {
 
                 connection.commit();
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Location saved successfully."
-                );
-
-                loadLocations();
-
             } catch (SQLException e) {
                 connection.rollback();
                 throw e;
             }
-
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(
-                this,
-                "Could not save location: "
-                + e.getMessage(),
-                "Database Error",
-                JOptionPane.ERROR_MESSAGE
-            );
         }
     }
 
@@ -933,6 +948,192 @@ public AdministratorLocationManagerPanel() {
         throw new SQLException(
             "Could not create " + tableName + "."
         );
+    }
+
+    private void showEditLocationDialog() {
+        int row = tblLocations.getSelectedRow();
+
+        if (row == -1) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Select a location first."
+            );
+            return;
+        }
+
+        int locationId = (Integer) tableModel.getValueAt(row, 0);
+        String currentCampus = String.valueOf(tableModel.getValueAt(row, 1));
+
+        JComboBox<Choice> cbCampus = new JComboBox<>();
+        JTextField txtBuilding = new JTextField(
+            String.valueOf(tableModel.getValueAt(row, 2))
+        );
+        JTextField txtFloor = new JTextField(
+            String.valueOf(tableModel.getValueAt(row, 3))
+        );
+        JTextField txtRoom = new JTextField(
+            String.valueOf(tableModel.getValueAt(row, 4))
+        );
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement = connection.prepareStatement(
+                """
+                SELECT campus_id, campus_name
+                FROM campus
+                ORDER BY campus_name
+                """
+            );
+            ResultSet result = statement.executeQuery()
+        ) {
+            while (result.next()) {
+                Choice campus = new Choice(
+                    result.getInt("campus_id"),
+                    result.getString("campus_name")
+                );
+
+                cbCampus.addItem(campus);
+
+                if (campus.toString().equals(currentCampus)) {
+                    cbCampus.setSelectedItem(campus);
+                }
+            }
+
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Could not load campuses: " + e.getMessage(),
+                "Database Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setPreferredSize(new Dimension(420, 310));
+
+        addFormRow(form, "Campus *", cbCampus, 0);
+        addFormRow(form, "Building *", txtBuilding, 1);
+        addFormRow(form, "Floor *", txtFloor, 2);
+        addFormRow(form, "Room / common area *", txtRoom, 3);
+
+        JLabel formError = new JLabel();
+        formError.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        formError.setForeground(new Color(180, 35, 24));
+
+        GridBagConstraints errorConstraints = new GridBagConstraints();
+        errorConstraints.gridx = 0;
+        errorConstraints.gridy = 8;
+        errorConstraints.fill = GridBagConstraints.HORIZONTAL;
+        errorConstraints.weightx = 1.0;
+        errorConstraints.anchor = GridBagConstraints.WEST;
+        errorConstraints.insets = new Insets(0, 0, 8, 0);
+        form.add(formError, errorConstraints);
+
+        while (true) {
+            int choice = JOptionPane.showConfirmDialog(
+                this,
+                form,
+                "Edit location",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+            );
+
+            if (choice != JOptionPane.OK_OPTION) {
+                return;
+            }
+
+            Choice campus = (Choice) cbCampus.getSelectedItem();
+            String building = txtBuilding.getText().trim();
+            String floor = txtFloor.getText().trim();
+            String room = txtRoom.getText().trim();
+
+            if (campus == null || building.isEmpty()
+                    || floor.isEmpty() || room.isEmpty()) {
+                formError.setText("Complete every required field.");
+                continue;
+            }
+
+            try {
+                updateLocation(
+                    locationId,
+                    campus.getId(),
+                    building,
+                    floor,
+                    room
+                );
+
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Location updated successfully."
+                );
+                loadLocations();
+                return;
+
+            } catch (SQLException e) {
+                formError.setText("Could not update the location. Try again.");
+            }
+        }
+    }
+
+    private void updateLocation(
+            int locationId,
+            int campusId,
+            String buildingName,
+            String floorName,
+            String roomName
+    ) throws SQLException {
+        try (Connection connection = openConnection()) {
+            connection.setAutoCommit(false);
+
+            try {
+                int buildingId = findOrCreateBuilding(
+                    connection,
+                    campusId,
+                    buildingName
+                );
+
+                int floorId = findOrCreateNamedItem(
+                    connection,
+                    "floor",
+                    "floor_id",
+                    "floor_name",
+                    floorName
+                );
+
+                int roomId = findOrCreateNamedItem(
+                    connection,
+                    "room",
+                    "room_id",
+                    "room_name",
+                    roomName
+                );
+
+                try (
+                    PreparedStatement statement = connection.prepareStatement(
+                        """
+                        UPDATE location
+                        SET building_id = ?,
+                            floor_id = ?,
+                            room_id = ?
+                        WHERE location_id = ?
+                        """
+                    )
+                ) {
+                    statement.setInt(1, buildingId);
+                    statement.setInt(2, floorId);
+                    statement.setInt(3, roomId);
+                    statement.setInt(4, locationId);
+                    statement.executeUpdate();
+                }
+
+                connection.commit();
+
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+        }
     }
 
     private void toggleSelectedLocation() {
