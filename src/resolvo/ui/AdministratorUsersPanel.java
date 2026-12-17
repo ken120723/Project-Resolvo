@@ -538,8 +538,26 @@ public class AdministratorUsersPanel extends JPanel {
             e -> showResetPasswordDialog()
         );
 
+        JButton btnDelete = new JButton(
+            "Delete selected user"
+        );
+
+        btnDelete.setFont(BOLD);
+        btnDelete.setForeground(
+            new Color(185, 28, 28)
+        );
+        btnDelete.setBackground(
+            new Color(254, 242, 242)
+        );
+        btnDelete.setFocusPainted(false);
+
+        btnDelete.addActionListener(
+            e -> deleteSelectedUser()
+        );
+
         actions.add(btnResetPassword);
         actions.add(btnEdit);
+        actions.add(btnDelete);
 
         tableCard.add(
             actions,
@@ -936,6 +954,95 @@ public class AdministratorUsersPanel extends JPanel {
                 + e.getMessage(),
                 "Database Error",
                 JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void deleteSelectedUser() {
+        int accountId = getSelectedAccountId();
+
+        if (accountId == -1) {
+            return;
+        }
+
+        if (accountId == UserSession.getAccountId()) {
+            JOptionPane.showMessageDialog(
+                this,
+                "You cannot delete the account you are signed in with.",
+                "Delete account",
+                JOptionPane.WARNING_MESSAGE
+            );
+
+            return;
+        }
+
+        int row = tblUsers.getSelectedRow();
+        String userName = String.valueOf(
+            tableModel.getValueAt(row, 1)
+        );
+
+        int choice = JOptionPane.showConfirmDialog(
+            this,
+            "Delete the account for "
+            + userName
+            + " permanently?\n\n"
+            + "This cannot be undone. Accounts with ticket or "
+            + "notification history cannot be deleted.",
+            "Delete account",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.WARNING_MESSAGE
+        );
+
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(
+                    "DELETE FROM account WHERE account_id = ?"
+                )
+        ) {
+            statement.setInt(1, accountId);
+
+            if (statement.executeUpdate() == 0) {
+                JOptionPane.showMessageDialog(
+                    this,
+                    "The selected account no longer exists.",
+                    "Delete account",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+
+                loadUsers();
+                return;
+            }
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Account deleted successfully."
+            );
+
+            loadUsers();
+
+        } catch (SQLException e) {
+            String sqlState = e.getSQLState();
+
+            boolean hasRelatedRecords = sqlState != null
+                && sqlState.startsWith("23");
+
+            JOptionPane.showMessageDialog(
+                this,
+                hasRelatedRecords
+                    ? "The account could not be deleted because it is "
+                    + "referenced by tickets, notifications, or other "
+                    + "history. Deactivate it instead."
+                    : "Could not delete account: "
+                    + e.getMessage(),
+                "Delete account",
+                hasRelatedRecords
+                    ? JOptionPane.WARNING_MESSAGE
+                    : JOptionPane.ERROR_MESSAGE
             );
         }
     }
