@@ -15,6 +15,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import resolvo.database.NotificationService;
 import resolvo.database.UserSession;
 
 public class SignInPanel extends javax.swing.JPanel {
@@ -38,6 +39,94 @@ public class SignInPanel extends javax.swing.JPanel {
         tglShowPassword.setSelected(false);
         txtPassword.setEchoChar('•');
         tglShowPassword.setToolTipText("Show password");
+    }
+
+    private void requestPasswordReset() {
+        String email = txtEmail.getText().trim();
+
+        txtEmail.setBackground(java.awt.Color.WHITE);
+        lblLoginError.setText("");
+
+        if (email.isEmpty()
+                || email.equalsIgnoreCase("you@foundationu.com")) {
+            txtEmail.setBackground(new java.awt.Color(255, 235, 235));
+            lblLoginError.setText(
+                "Enter your Foundation University email first."
+            );
+            txtEmail.requestFocusInWindow();
+            txtEmail.selectAll();
+            return;
+        }
+
+        String sql = """
+            SELECT
+                a.first_name,
+                a.last_name,
+                r.role_name
+            FROM account a
+            JOIN role r
+                ON r.role_id = a.role_id
+            WHERE a.email = ?
+              AND a.is_active = 1
+            """;
+
+        try (
+            Connection connection =
+                new clsConnections().setConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(sql)
+        ) {
+            statement.setString(1, email);
+
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    showPasswordResetRequestResult();
+                    return;
+                }
+
+                String roleName = result.getString("role_name");
+
+                if (!"Requester".equalsIgnoreCase(roleName)
+                        && !"Technician".equalsIgnoreCase(roleName)) {
+                    showPasswordResetRequestResult();
+                    return;
+                }
+
+                String message =
+                    "Password reset request: "
+                    + result.getString("first_name")
+                    + " "
+                    + result.getString("last_name")
+                    + " ("
+                    + email
+                    + ") needs a temporary password.";
+
+                NotificationService.notifyRole(
+                    "Administrator",
+                    -1,
+                    message
+                );
+            }
+
+            showPasswordResetRequestResult();
+
+        } catch (SQLException e) {
+            lblLoginError.setForeground(
+                new java.awt.Color(180, 35, 24)
+            );
+            lblLoginError.setText(
+                "Could not send the password-reset request."
+            );
+        }
+    }
+
+    private void showPasswordResetRequestResult() {
+        lblLoginError.setForeground(
+            new java.awt.Color(20, 124, 128)
+        );
+        lblLoginError.setText(
+            "If eligible, your request was sent to an administrator."
+        );
     }
     
     public void loadLogo(){
@@ -98,6 +187,7 @@ public class SignInPanel extends javax.swing.JPanel {
         btnSignIn = new javax.swing.JButton();
         txtPassword = new javax.swing.JPasswordField();
         tglShowPassword = new javax.swing.JToggleButton();
+        lblForgotPassword = new javax.swing.JLabel();
         lblLoginError = new javax.swing.JLabel();
         jPanel1 = new javax.swing.JPanel();
         jLabel2 = new javax.swing.JLabel();
@@ -184,8 +274,11 @@ public class SignInPanel extends javax.swing.JPanel {
 
         pnlSignIn.setBackground(new java.awt.Color(245, 246, 248));
         pnlSignIn.setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
-        pnlSignIn.setMinimumSize(new java.awt.Dimension(320, 350));
-        pnlSignIn.setPreferredSize(new java.awt.Dimension(400, 380));
+        // Leave room for the reset status message and the account-creation link.
+        // The original height only accommodated the sign-in fields, so adding the
+        // "Forgot password?" row caused the bottom link to be clipped.
+        pnlSignIn.setMinimumSize(new java.awt.Dimension(320, 430));
+        pnlSignIn.setPreferredSize(new java.awt.Dimension(400, 440));
         pnlSignIn.setLayout(new java.awt.GridBagLayout());
 
         lblSignIn.setFont(new java.awt.Font("Inter Medium", 0, 36)); // NOI18N
@@ -319,9 +412,30 @@ public class SignInPanel extends javax.swing.JPanel {
         lblLoginError.setForeground(new java.awt.Color(180, 35, 24));
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 7;
+        gridBagConstraints.gridy = 8;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(6, 0, 6, 0);
         pnlSignIn.add(lblLoginError, gridBagConstraints);
+
+        lblForgotPassword.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        lblForgotPassword.setForeground(new java.awt.Color(17, 124, 128));
+        lblForgotPassword.setText("Forgot password?");
+        lblForgotPassword.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        lblForgotPassword.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblForgotPasswordMouseClicked(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 7;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHEAST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 0);
+        pnlSignIn.add(lblForgotPassword, gridBagConstraints);
 
         jPanel1.setBackground(new java.awt.Color(245, 246, 248));
         jPanel1.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
@@ -361,7 +475,8 @@ public class SignInPanel extends javax.swing.JPanel {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 8;
+        gridBagConstraints.gridy = 9;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
         gridBagConstraints.weightx = 1.0;
@@ -530,6 +645,10 @@ public class SignInPanel extends javax.swing.JPanel {
         }
     }//GEN-LAST:event_tglShowPasswordActionPerformed
 
+    private void lblForgotPasswordMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblForgotPasswordMouseClicked
+        requestPasswordReset();
+    }//GEN-LAST:event_lblForgotPasswordMouseClicked
+
     private void lblBtnChangeAccountMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblBtnChangeAccountMouseClicked
         java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
 
@@ -548,6 +667,7 @@ public class SignInPanel extends javax.swing.JPanel {
     private javax.swing.JLabel lblBrandName;
     private javax.swing.JLabel lblBtnChangeAccount;
     private javax.swing.JLabel lblEmail;
+    private javax.swing.JLabel lblForgotPassword;
     private javax.swing.JLabel lblHook;
     private javax.swing.JLabel lblImage;
     private javax.swing.JLabel lblLoginError;

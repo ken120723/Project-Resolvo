@@ -138,6 +138,33 @@ private void refreshProblemPanels() {
     pnlProblemsList.repaint();
 }
 
+/**
+ * Restores the new-ticket form to its initial state after a successful
+ * submission so a later ticket does not inherit the previous ticket's data.
+ */
+private void resetTicketForm() {
+    txtTitle.setText("");
+    txtDescription.setText("");
+
+    loadingLocationChoices = true;
+    try {
+        if (cbBuilding.getItemCount() > 0) {
+            cbBuilding.setSelectedIndex(0);
+        }
+        setFloorPlaceholder();
+        setRoomPlaceholder();
+    } finally {
+        loadingLocationChoices = false;
+    }
+
+    rbLow.setSelected(true);
+
+    problemPanels.clear();
+    problem1.resetForm();
+    problemPanels.add(problem1);
+    refreshProblemPanels();
+}
+
 private void submitTicket() {
     int requesterAccountId = UserSession.getAccountId();
     int locationId = getSelectedLocationId();
@@ -311,6 +338,8 @@ private void submitTicket() {
                 this,
                 "Ticket submitted successfully."
             );
+
+            resetTicketForm();
 
             java.awt.Window window =
                 javax.swing.SwingUtilities.getWindowAncestor(this);

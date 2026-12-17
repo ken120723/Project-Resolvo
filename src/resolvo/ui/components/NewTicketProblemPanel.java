@@ -160,6 +160,15 @@ public class NewTicketProblemPanel extends javax.swing.JPanel {
 public String getProblemDetails() {
     return txtDetails.getText().trim();
 }
+
+/** Resets this problem entry so it can be reused for a new ticket. */
+public void resetForm() {
+    txtDetails.setText("");
+
+    if (cbCategory.getItemCount() > 0) {
+        cbCategory.setSelectedIndex(0);
+    }
+}
     
     public NewTicketProblemPanel() {
         initComponents();

@@ -146,7 +146,7 @@ public class MainFrame extends javax.swing.JFrame {
         btnLogout = new JButton("Log out");
         btnLogout.setIcon(new javax.swing.ImageIcon(
             getClass().getResource("/resolvo/assets/logout.png")
-        ));
+        )); 
         btnLogout.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 13));
         btnLogout.setFocusPainted(false);
         btnLogout.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));

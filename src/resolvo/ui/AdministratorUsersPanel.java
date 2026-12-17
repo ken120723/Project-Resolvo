@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -524,6 +525,20 @@ public class AdministratorUsersPanel extends JPanel {
         );
 
         actions.add(btnToggle);
+        JButton btnResetPassword = new JButton(
+            "Reset password"
+        );
+
+        btnResetPassword.setFont(BOLD);
+        btnResetPassword.setForeground(TEAL);
+        btnResetPassword.setBackground(Color.WHITE);
+        btnResetPassword.setFocusPainted(false);
+
+        btnResetPassword.addActionListener(
+            e -> showResetPasswordDialog()
+        );
+
+        actions.add(btnResetPassword);
         actions.add(btnEdit);
 
         tableCard.add(
@@ -1397,6 +1412,156 @@ public class AdministratorUsersPanel extends JPanel {
                 this,
                 "Could not update user. "
                 + "Email may already exist.\n\n"
+                + e.getMessage(),
+                "Database Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void showResetPasswordDialog() {
+        int accountId = getSelectedAccountId();
+
+        if (accountId == -1) {
+            return;
+        }
+
+        String userName = String.valueOf(
+            tableModel.getValueAt(
+                tblUsers.getSelectedRow(),
+                1
+            )
+        );
+
+        JPasswordField txtNewPassword =
+            new JPasswordField();
+
+        JPasswordField txtConfirmPassword =
+            new JPasswordField();
+
+        JCheckBox chkShowPasswords =
+            new JCheckBox("Show passwords");
+
+        char passwordEcho = txtNewPassword.getEchoChar();
+
+        chkShowPasswords.addActionListener(event -> {
+            char echo = chkShowPasswords.isSelected()
+                ? (char) 0
+                : passwordEcho;
+
+            txtNewPassword.setEchoChar(echo);
+            txtConfirmPassword.setEchoChar(echo);
+        });
+
+        txtNewPassword.addActionListener(event ->
+            txtConfirmPassword.requestFocusInWindow()
+        );
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setPreferredSize(new Dimension(420, 230));
+
+        JLabel instructions = new JLabel(
+            "Set a temporary password for " + userName + "."
+        );
+
+        instructions.setForeground(MUTED);
+
+        GridBagConstraints constraints =
+            new GridBagConstraints();
+
+        constraints.gridx = 0;
+        constraints.gridy = 0;
+        constraints.anchor = GridBagConstraints.WEST;
+        constraints.insets = new Insets(0, 0, 16, 0);
+
+        form.add(instructions, constraints);
+
+        addFormRow(
+            form,
+            "New temporary password *",
+            txtNewPassword,
+            1
+        );
+
+        addFormRow(
+            form,
+            "Confirm password *",
+            txtConfirmPassword,
+            2
+        );
+
+        constraints = new GridBagConstraints();
+        constraints.gridx = 0;
+        constraints.gridy = 6;
+        constraints.anchor = GridBagConstraints.WEST;
+        constraints.insets = new Insets(0, 0, 0, 0);
+
+        form.add(chkShowPasswords, constraints);
+
+        int choice = JOptionPane.showConfirmDialog(
+            this,
+            form,
+            "Reset password",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE
+        );
+
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        String newPassword =
+            new String(txtNewPassword.getPassword());
+
+        String confirmPassword =
+            new String(txtConfirmPassword.getPassword());
+
+        if (newPassword.length() < 8) {
+            JOptionPane.showMessageDialog(
+                this,
+                "The temporary password must contain at least 8 characters."
+            );
+
+            return;
+        }
+
+        if (!newPassword.equals(confirmPassword)) {
+            JOptionPane.showMessageDialog(
+                this,
+                "The passwords do not match."
+            );
+
+            return;
+        }
+
+        try (
+            Connection connection = openConnection();
+            PreparedStatement statement =
+                connection.prepareStatement(
+                    """
+                    UPDATE account
+                    SET password_hash = MD5(?),
+                        must_change_password = 1
+                    WHERE account_id = ?
+                    """
+                )
+        ) {
+            statement.setString(1, newPassword);
+            statement.setInt(2, accountId);
+
+            statement.executeUpdate();
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Password reset. "
+                + userName
+                + " must change it at the next sign-in."
+            );
+
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Could not reset password: "
                 + e.getMessage(),
                 "Database Error",
                 JOptionPane.ERROR_MESSAGE
