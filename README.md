@@ -1,13 +1,128 @@
 # Project-Resolvo
 A Java-based IT support ticketing system for students and employees. In completion for CS313: Object Oriented Programming
 
-## Setup
+## Run the project on your laptop
 
-The required FlatLaf and MySQL Connector/J libraries are included in `lib/`, so
-the project no longer depends on user-specific download paths. Before running,
-copy `database.properties.example` to `database.properties` in the project
-root and enter your local MySQL connection settings. The real configuration is
-ignored by Git so credentials are not committed.
+Follow these instructions if you downloaded this project from GitHub and want
+to run it locally on Windows.
+
+### What you need
+
+- [Git](https://git-scm.com/downloads/win), or the ability to download a ZIP
+  file from GitHub.
+- [JDK 24](https://jdk.java.net/24/) (a **JDK**, not just a JRE).
+- [Apache NetBeans](https://netbeans.apache.org/download/index.html).
+- MySQL Server. XAMPP/phpMyAdmin is convenient, but MySQL Workbench or another
+  MySQL installation works too.
+- A copy of the existing `resolvo_db` database schema and its required starter
+  data. This repository includes follow-up data scripts only; it does **not**
+  include a complete database-create script or database dump.
+
+The required FlatLaf and MySQL Connector/J libraries are already included in
+`lib/`; do not download them separately.
+
+### Step 1: Download the source code
+
+Choose one method:
+
+**With Git**
+
+1. Open PowerShell in the folder where you keep projects.
+2. Clone the repository, replacing `<repository-url>` with the GitHub HTTPS
+   URL shown under GitHub's **Code** button:
+
+   ```powershell
+   git clone <repository-url>
+   cd Project-Resolvo
+   ```
+
+**Without Git**
+
+1. On GitHub, open the repository page.
+2. Select **Code** → **Download ZIP**.
+3. Extract the ZIP to a normal local folder such as
+   `C:\Users\YourName\Documents\NetBeansProjects\Project-Resolvo`.
+4. Do not run the project directly from inside the ZIP file.
+
+### Step 2: Install and select Java 24
+
+1. Install JDK 24.
+2. Open Command Prompt and confirm both commands report version `24`:
+
+   ```bat
+   java -version
+   javac -version
+   ```
+
+3. Start NetBeans. If it does not recognize JDK 24, select **Tools** →
+   **Java Platforms** → **Add Platform...**, choose **Java Standard Edition**,
+   and select the JDK 24 installation folder.
+4. Open the project in NetBeans: **File** → **Open Project**, select the
+   `Project-Resolvo` folder, then choose **Open Project**.
+5. Right-click **Project-Resolvo** → **Properties** → **Libraries** and set
+   **Java Platform** to JDK 24.
+
+The project targets Java 24. If you see `invalid target release: 24`, NetBeans
+is using an older JDK; repeat step 3 and select JDK 24 for the project.
+
+### Step 3: Create and prepare the MySQL database
+
+1. Start MySQL.
+2. Create or import the complete `resolvo_db` schema and its required starter
+   data. Obtain the database dump/schema from the project maintainer if you do
+   not have one.
+3. In phpMyAdmin or MySQL Workbench, create a local development account:
+
+   ```sql
+   CREATE USER IF NOT EXISTS 'resolvo_user'@'localhost'
+       IDENTIFIED BY 'ChangeThisPassword!';
+   GRANT ALL PRIVILEGES ON resolvo_db.* TO 'resolvo_user'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+
+4. After the base schema exists, run `database/001_location_integrity.sql` and
+   `database/002_problem_catalog.sql` once against `resolvo_db`. These scripts
+   add constraints and problem-catalog data; they do not create every table.
+
+### Step 4: Configure the application database connection
+
+1. In the project root folder, create a new file named:
+
+   ```text
+   database.properties
+   ```
+
+2. Add the following values, changing the username and password to the MySQL
+   account you created:
+
+   ```properties
+   db.url=jdbc:mysql://localhost:3306/resolvo_db
+   db.user=resolvo_user
+   db.password=ChangeThisPassword!
+   ```
+
+3. Save the file. It is intentionally ignored by Git, so do not commit it or
+   upload its password to GitHub.
+
+### Step 5: Build and run
+
+1. In NetBeans, right-click **Project-Resolvo** → **Clean and Build**.
+2. Wait for `BUILD SUCCESSFUL`.
+3. Right-click **Project-Resolvo** → **Run**.
+4. Sign in using an account from your imported `resolvo_db` data, or create an
+   account if the database supports a fresh registration flow.
+
+### Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| `invalid target release: 24` | Install JDK 24 and choose it under **Tools → Java Platforms** and the project **Libraries** settings. |
+| `Could not connect to the database` | Confirm MySQL is running; check the host, port, database name, username, and password in `database.properties`. |
+| `Table ... doesn't exist` | Import the complete `resolvo_db` database schema/dump. The two SQL files in this repository are not a full schema. |
+| Project libraries are missing | Open the project root folder—not an individual `.java` file—and verify the `lib/` folder was included when you downloaded/cloned it. |
+
+For a three-laptop presentation that shares data, complete the local setup on
+each laptop first, then continue with the guide below.
 
 ## Three-laptop demonstration
 
